@@ -59,6 +59,7 @@ export function DocumentsView() {
   const [query, setQuery] = React.useState("");
   const [top, setTop] = React.useState<string | null>(null);
   const [onlyUnlinked, setOnlyUnlinked] = React.useState(false);
+  const [driveFilter, setDriveFilter] = React.useState<"all" | "uploaded" | "not_uploaded">("all");
   const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
   const { busy, uploadOne } = useDriveUpload();
   const mounted = useMounted();
@@ -94,13 +95,16 @@ export function DocumentsView() {
   const filtered = React.useMemo(() => {
     const tokens = norm(query).split(/\s+/).filter(Boolean);
     return docs.files.filter((f) => {
+      const isUploaded = Boolean(docs.uploads[f.path]);
+      if (driveFilter === "uploaded" && !isUploaded) return false;
+      if (driveFilter === "not_uploaded" && isUploaded) return false;
       if (top && f.top !== top) return false;
       if (onlyUnlinked && (cardsByFile.get(f.path)?.length ?? 0) > 0) return false;
       if (tokens.length === 0) return true;
       const hay = norm(`${f.path} ${f.description} ${f.original ?? ""}`);
       return tokens.every((t) => hay.includes(t));
     });
-  }, [docs.files, query, top, onlyUnlinked, cardsByFile]);
+  }, [docs.files, docs.uploads, driveFilter, query, top, onlyUnlinked, cardsByFile]);
 
   // group by folder, keeping the server's sort order
   const groups = React.useMemo(() => {
@@ -124,7 +128,7 @@ export function DocumentsView() {
   const reviewCount = docs.files.filter((f) => f.top === REVIEW).length;
   const inboxCount = docs.files.filter((f) => f.top === INBOX).length;
   const folderCount = new Set(docs.files.map((f) => f.folder)).size;
-  const filtering = query.trim() !== "" || top !== null || onlyUnlinked;
+  const filtering = query.trim() !== "" || top !== null || onlyUnlinked || driveFilter !== "all";
 
   function toggle(folder: string) {
     setCollapsed((prev) => {
@@ -160,6 +164,8 @@ export function DocumentsView() {
     { label: "files", value: docs.files.length },
     { label: "folders", value: folderCount },
     { label: "linked to a card", value: linkedCount },
+    { label: "on Drive", value: onDriveCount },
+    { label: "not on Drive", value: docs.files.length - onDriveCount },
   ];
 
   return (
@@ -184,6 +190,71 @@ export function DocumentsView() {
       />
 
       <DrivePanel pending={pendingUploads} uploadedCount={onDriveCount} />
+
+      {/* Upload Status Tabs */}
+      <div className="mb-6 flex border-b border-border">
+        <button
+          type="button"
+          onClick={() => setDriveFilter("all")}
+          className={cn(
+            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            driveFilter === "all"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          All Documents
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+            {docs.files.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setDriveFilter("uploaded")}
+          className={cn(
+            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            driveFilter === "uploaded"
+              ? "border-emerald-500 text-emerald-600 dark:text-emerald-400"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Cloud className="size-4" />
+          Uploaded to Drive
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-xs font-normal",
+              driveFilter === "uploaded"
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium"
+                : "bg-muted text-muted-foreground"
+            )}
+          >
+            {onDriveCount}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setDriveFilter("not_uploaded")}
+          className={cn(
+            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            driveFilter === "not_uploaded"
+              ? "border-amber-500 text-amber-600 dark:text-amber-400"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <CloudUpload className="size-4" />
+          Not Uploaded
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-xs font-normal",
+              driveFilter === "not_uploaded"
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium"
+                : "bg-muted text-muted-foreground"
+            )}
+          >
+            {docs.files.length - onDriveCount}
+          </span>
+        </button>
+      </div>
 
       {/* Summary */}
       <div className="mb-5 flex flex-wrap gap-2">
@@ -265,14 +336,28 @@ export function DocumentsView() {
         <div aria-hidden className="min-h-[60vh]" />
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-14 text-center">
-          <p className="font-serif text-xl">{filtering ? "No documents match" : "No documents yet"}</p>
+          <p className="font-serif text-xl">
+            {driveFilter === "uploaded"
+              ? "No uploaded documents yet"
+              : driveFilter === "not_uploaded"
+              ? "All documents are uploaded!"
+              : filtering
+              ? "No documents match"
+              : "No documents yet"}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {filtering ? "Try a different word, or clear the filters." : "Drop files into the Inbox folder and ask Claude to organize them."}
+            {driveFilter === "uploaded"
+              ? "Connect Google Drive and upload files to see them here."
+              : driveFilter === "not_uploaded"
+              ? "Every eligible document has been backed up to your Google Drive."
+              : filtering
+              ? "Try a different word, or clear the filters."
+              : "Drop files into the Inbox folder and ask Claude to organize them."}
           </p>
           {filtering && (
             <button
               type="button"
-              onClick={() => { setQuery(""); setTop(null); setOnlyUnlinked(false); }}
+              onClick={() => { setQuery(""); setTop(null); setOnlyUnlinked(false); setDriveFilter("all"); }}
               className="mt-4 rounded-lg border px-3 py-1.5 text-sm hover:bg-muted"
             >
               Clear filters

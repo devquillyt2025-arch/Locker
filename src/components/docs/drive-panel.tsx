@@ -100,7 +100,7 @@ export function DrivePanel({ pending, uploadedCount }: { pending: string[]; uplo
       icon={<Check className="size-5" />}
       tone="ok"
       title="Google Drive connected"
-      subtitle={drive.email ? `Signed in as ${drive.email}. Files go to a private “Locker Documents” folder.` : "Files go to a private “Locker Documents” folder."}
+      subtitle={drive.email ? `Signed in as ${drive.email}. Files go to a private “Locker” folder.` : "Files go to a private “Locker” folder."}
       aside={
         <button
           type="button"

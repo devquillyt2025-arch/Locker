@@ -41,7 +41,7 @@ const cfg = () => ({
   uploadApi: process.env.GOOGLE_DRIVE_UPLOAD_API ?? "https://www.googleapis.com/upload/drive/v3",
 });
 
-export const DRIVE_ROOT_FOLDER = "Locker Documents";
+export const DRIVE_ROOT_FOLDER = "Locker";
 const SCOPES = "https://www.googleapis.com/auth/drive.file openid email";
 
 export const driveOpenUrl = (fileId: string) => `https://drive.google.com/file/d/${fileId}/view`;
