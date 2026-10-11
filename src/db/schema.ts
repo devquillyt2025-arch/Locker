@@ -5,10 +5,12 @@ import {
   text,
   boolean,
   integer,
+  bigint,
   timestamp,
   date,
   jsonb,
   index,
+  uniqueIndex,
   pgPolicy,
 } from "drizzle-orm/pg-core";
 import { authUid, authenticatedRole } from "drizzle-orm/supabase";
@@ -134,6 +136,44 @@ export const links = lockerSchema.table(
   },
   (table) => [
     index("links_card_id_idx").on(table.cardId),
+    pgPolicy("owner_crud", {
+      for: "all",
+      to: authenticatedRole,
+      using: sql`${authUid} = ${table.userId}`,
+      withCheck: sql`${authUid} = ${table.userId}`,
+    }),
+  ]
+).enableRLS();
+
+// A copy of the document list that lives in docs/ on the computer holding the
+// files (see lib/docs-db.ts), plus where each one sits on Google Drive. The
+// files themselves are never stored here. It exists so a deployed copy, which
+// has no docs/ folder, can still list every document with its Drive link.
+export const documents = lockerSchema.table(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    // Relative to docs/, "/"-separated: the same key card links use (/files/<path>).
+    path: text("path").notNull(),
+    name: text("name").notNull(),
+    folder: text("folder").notNull().default(""),
+    top: text("top").notNull().default(""),
+    ext: text("ext").notNull().default(""),
+    kind: text("kind").notNull().default("other"),
+    size: bigint("size", { mode: "number" }).notNull().default(0),
+    modified: bigint("modified", { mode: "number" }).notNull().default(0), // ms since epoch
+    description: text("description").notNull().default(""),
+    original: text("original"),
+    // Where the file lives on the owner's computer, in that OS's own format.
+    absolutePath: text("absolute_path").notNull().default(""),
+    driveFileId: text("drive_file_id"),
+    driveUrl: text("drive_url"),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+    syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("documents_user_path_idx").on(table.userId, table.path),
     pgPolicy("owner_crud", {
       for: "all",
       to: authenticatedRole,

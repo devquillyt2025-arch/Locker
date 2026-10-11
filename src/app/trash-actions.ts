@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { emptyCardTrash, purgeCard, restoreCard, trashCard } from "@/lib/cards";
 import { emptyDocTrash, purgeDoc, restoreDoc, trashDoc } from "@/lib/docs-trash";
+import { syncDocsQuietly } from "@/lib/docs-db";
 
 // Everything here is reversible except the three "purge"/"empty" actions,
 // which are the only ones that really delete data — and they only ever touch
@@ -38,13 +39,16 @@ export async function purgeCardAction(cardId: string): Promise<TrashActionResult
 export async function trashDocAction(relPath: string): Promise<TrashActionResult> {
   const user = await requireUser();
   const result = await trashDoc(user.id, relPath);
-  return result.ok ? done("Moved to Trash", result.doc.id) : { ok: false, error: result.error };
+  if (!result.ok) return { ok: false, error: result.error };
+  await syncDocsQuietly(user.id); // keep the online copy's document list in step
+  return done("Moved to Trash", result.doc.id);
 }
 
 export async function restoreDocAction(trashId: string): Promise<TrashActionResult> {
   const user = await requireUser();
   const result = await restoreDoc(user.id, trashId);
   if (!result.ok) return { ok: false, error: result.error };
+  await syncDocsQuietly(user.id);
   const where = result.renamed ? ` as “${result.restoredTo.split("/").pop()}” (the original name was taken)` : "";
   const links = result.linksRestored > 0 ? ` and re-attached to ${result.linksRestored} card${result.linksRestored === 1 ? "" : "s"}` : "";
   return done(`File restored${where}${links}`);

@@ -189,7 +189,11 @@ export function DocumentsView() {
         }
       />
 
-      <DrivePanel pending={pendingUploads} uploadedCount={onDriveCount} />
+      {docs.source === "database" ? (
+        <OnlineCopyNotice onDrive={onDriveCount} total={docs.files.length} />
+      ) : (
+        <DrivePanel pending={pendingUploads} uploadedCount={onDriveCount} />
+      )}
 
       {/* Upload Status Tabs */}
       <div className="mb-6 flex border-b border-border">
@@ -437,6 +441,24 @@ export function DocumentsView() {
         </div>
       )}
     </PageContainer>
+  );
+}
+
+// Shown instead of the Drive panel on the online copy, which has the list but not the files.
+function OnlineCopyNotice({ onDrive, total }: { onDrive: number; total: number }) {
+  return (
+    <section className="mb-6 flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+        <Cloud className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <h2 className="font-medium leading-tight">Open your files through Google Drive</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {onDrive} of {total} files are on Drive — click a name or the “On Drive” badge to open it. The rest are only on the
+          computer that holds your documents. Uploading and organizing files happens there.
+        </p>
+      </div>
+    </section>
   );
 }
 

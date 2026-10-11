@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { CONTENT_TYPES } from "@/lib/docs-fs";
-import { DOC_TOP_ORDER, type DocFile, type DocsIndex } from "@/lib/docs-types";
+import { CONTENT_TYPES, DOCS_ROOT } from "@/lib/docs-fs";
+import { compareDocs, type DocFile, type DocsIndex } from "@/lib/docs-types";
 
 // Lists the documents in <project>/docs so the app can show where each one
 // lives. The folder is git-ignored personal data, so it only exists on this
@@ -11,7 +11,7 @@ import { DOC_TOP_ORDER, type DocFile, type DocsIndex } from "@/lib/docs-types";
 // organized); a file that isn't in it (say, something just dropped into
 // Inbox) still shows up, just without a description.
 
-const ROOT = path.resolve(process.cwd(), "docs");
+const ROOT = DOCS_ROOT;
 
 // Same whitelist as the /files route (shared), so "Open" only appears for files it can serve.
 const SERVED = new Set(Object.keys(CONTENT_TYPES));
@@ -60,16 +60,11 @@ async function walk(dir: string, rel: string): Promise<string[]> {
 // Descriptions are written in light Markdown (**bold**, `paths`); show them plain.
 const plain = (s: string) => s.replace(/\*\*/g, "").replace(/`/g, "");
 
-const topRank = (top: string) => {
-  const i = (DOC_TOP_ORDER as readonly string[]).indexOf(top);
-  return i === -1 ? DOC_TOP_ORDER.length : i;
-};
-
 export async function listDocuments(): Promise<DocsIndex> {
   try {
     await fs.access(ROOT);
   } catch {
-    return { available: false, root: ROOT, files: [] };
+    return { available: false, source: "disk", root: ROOT, files: [] };
   }
 
   try {
@@ -100,15 +95,10 @@ export async function listDocuments(): Promise<DocsIndex> {
       })
     );
 
-    files.sort(
-      (a, b) =>
-        topRank(a.top) - topRank(b.top) ||
-        a.folder.localeCompare(b.folder) ||
-        a.name.localeCompare(b.name)
-    );
-    return { available: true, root: ROOT, files };
+    files.sort(compareDocs);
+    return { available: true, source: "disk", root: ROOT, files };
   } catch (err) {
     console.error("listDocuments failed", err);
-    return { available: false, root: ROOT, files: [] };
+    return { available: false, source: "disk", root: ROOT, files: [] };
   }
 }

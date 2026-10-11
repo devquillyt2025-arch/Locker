@@ -21,9 +21,15 @@ export type DocFile = {
 };
 
 export type DocsIndex = {
-  /** False when there is no docs folder on this machine (e.g. a deployed copy). */
+  /** False when there is no docs folder on this machine and no saved copy of the list either. */
   available: boolean;
-  /** Full path of the docs folder itself. */
+  /**
+   * "disk": read from the docs folder on this machine. "database": a deployed
+   * copy with no docs folder, showing the saved list (see lib/docs-db.ts) —
+   * the files can't be opened or changed from here, only through Drive.
+   */
+  source: "disk" | "database";
+  /** Full path of the docs folder itself (on the computer that holds the files). */
   root: string;
   files: DocFile[];
 };
@@ -43,6 +49,15 @@ export const DOC_TOP_ORDER = [
   "Inbox",
   "Needs Review",
 ] as const;
+
+const topRank = (top: string) => {
+  const i = (DOC_TOP_ORDER as readonly string[]).indexOf(top);
+  return i === -1 ? DOC_TOP_ORDER.length : i;
+};
+
+/** The order documents are listed in: by top folder, then folder, then name. */
+export const compareDocs = (a: DocFile, b: DocFile) =>
+  topRank(a.top) - topRank(b.top) || a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name);
 
 // ------------------------------------------------------------------ Google Drive
 

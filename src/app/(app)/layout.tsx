@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { listCards, listTrashedCards } from "@/lib/cards";
 import { listTrashedDocs } from "@/lib/docs-trash";
-import { listDocuments } from "@/lib/docs";
+import { loadDocsIndex } from "@/lib/docs-db";
 import { getDriveStatus } from "@/lib/drive";
 import { readUploads } from "@/lib/drive-store";
 import { requireUser } from "@/lib/auth";
@@ -20,19 +20,22 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const [cards, trashedCards, trashedDocs, docsIndex, drive, uploadState, cookieStore] = await Promise.all([
+  const [cards, trashedCards, trashedDocs, loadedDocs, localDrive, uploadState, cookieStore] = await Promise.all([
     withRetry(() => listCards(user.id)),
     withRetry(() => listTrashedCards(user.id)),
     listTrashedDocs().catch(() => []), // the Trash folder is optional local data
 
-    listDocuments(), // never throws: reports "not available" if there is no docs folder
+    loadDocsIndex(user.id), // never throws: the docs folder, else the saved copy, else "not available"
     getDriveStatus(),
     readUploads(),
     cookies(),
   ]);
-  const uploads = Object.fromEntries(
+  const { index: docsIndex, dbUploads } = loadedDocs;
+  const uploads = dbUploads ?? Object.fromEntries(
     Object.entries(uploadState.files).map(([rel, u]) => [rel, { fileId: u.fileId, url: u.url }])
   );
+  // Without the files here nothing can be uploaded or connected, so don't offer it.
+  const drive = docsIndex.source === "database" ? { configured: false, connected: false, email: null } : localDrive;
   const docs = { ...docsIndex, drive, uploads };
 
   return (

@@ -24,7 +24,10 @@ import { TypeIcon } from "@/components/cards/card-tile";
 import { PageContainer } from "@/components/shell/page-header";
 import { VaultLoader } from "@/components/shell/vault-loader";
 import { useCard } from "@/components/cards/use-card";
+import { useDocs } from "@/components/docs/docs-store";
 import { CardNotFound } from "@/components/views/card-not-found";
+import type { CardWithDetails } from "@/lib/cards";
+import { relPathFromFileUrl } from "@/lib/docs-types";
 import { cn } from "@/lib/utils";
 
 const KIND_ICON = {
@@ -34,8 +37,27 @@ const KIND_ICON = {
   folder: FolderOpen,
 };
 
+type CardLink = CardWithDetails["links"][number];
+
+// Which links to list, and how. Where the files are (the computer holding docs/),
+// that is every link. On the online copy a "/files/…" link goes nowhere, so it is
+// swapped for the file's Drive link — or dropped when the card already has that
+// Drive link next to it — and a file that was never uploaded is listed as
+// "Only on your computer" with nothing to click.
+function linksToShow(links: CardLink[], online: boolean, uploads: Record<string, { fileId: string; url: string }>) {
+  return links.flatMap((link): { link: CardLink; localOnly: boolean }[] => {
+    const rel = online ? relPathFromFileUrl(link.url) : null;
+    if (rel === null) return [{ link, localOnly: false }];
+    const onDrive = uploads[rel];
+    if (!onDrive) return [{ link, localOnly: true }];
+    if (links.some((l) => l.driveFileId === onDrive.fileId)) return [];
+    return [{ link: { ...link, url: onDrive.url, source: "drive", driveFileId: onDrive.fileId }, localOnly: false }];
+  });
+}
+
 export function CardDetailView({ id }: { id: string }) {
   const { card, status } = useCard(id);
+  const docs = useDocs();
 
   if (!card) {
     return status === "loading" ? (
@@ -48,6 +70,7 @@ export function CardDetailView({ id }: { id: string }) {
   }
 
   const meta = CARD_TYPE_META[card.type];
+  const shownLinks = linksToShow(card.links, docs.source === "database", docs.uploads);
 
   return (
     // On desktop the page fills the pane instead of growing with its content:
@@ -99,13 +122,27 @@ export function CardDetailView({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:gap-8">
         {/* Left: files & links + meta. The list inside scrolls on its own (see below). */}
         <div className="space-y-6 lg:flex lg:min-h-0 lg:flex-col">
-          <Panel title="Files & links" count={card.links.length} className="flex flex-col lg:min-h-0">
-            {card.links.length === 0 ? (
+          <Panel title="Files & links" count={shownLinks.length} className="flex flex-col lg:min-h-0">
+            {shownLinks.length === 0 ? (
               <Empty>No links yet. Edit the card to add a Drive or DigiLocker link.</Empty>
             ) : (
               // The one scrollable area: capped on small screens (where the page scrolls as usual), fills what's left of the pane on desktop.
               <div className="max-h-[60vh] min-h-0 divide-y overflow-y-auto lg:max-h-none">
-                {card.links.map((link) => {
+                {shownLinks.map(({ link, localOnly }) => {
+                  const KindIcon = KIND_ICON[link.kind];
+                  if (localOnly) {
+                    return (
+                      <div key={link.id} className="flex items-center gap-3 px-5 py-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                          <KindIcon className="size-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{link.label || "Untitled link"}</p>
+                          <p className="text-xs text-muted-foreground">Only on your computer — not uploaded to Drive yet</p>
+                        </div>
+                      </div>
+                    );
+                  }
                   const openUrl = link.driveFileId ? driveOpenUrl(link.driveFileId) : link.url;
                   const isLocalFile = link.url.startsWith("/files/");
                   const downloadUrl = link.driveFileId
@@ -113,7 +150,6 @@ export function CardDetailView({ id }: { id: string }) {
                     : isLocalFile
                       ? `${link.url}?download=1`
                       : null;
-                  const KindIcon = KIND_ICON[link.kind];
                   return (
                     <div key={link.id} className="flex items-center gap-3 px-5 py-3">
                       {/* The icon and name open the file too, not just the button on the right. */}

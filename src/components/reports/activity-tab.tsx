@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { FilePlus2, FileText, Pencil } from "lucide-react";
+import { useFileHref } from "@/components/docs/docs-store";
 import { AppLink } from "@/components/shell/app-link";
 import { buildActivity, type ActivityEvent, type ActivityRange, type Report } from "@/lib/analytics";
 import type { CardWithDetails } from "@/lib/cards";
@@ -32,6 +33,7 @@ function ago(now: number, at: number) {
 }
 
 export function ActivityTab({ report, cards, events }: { report: Report; cards: CardWithDetails[]; events: ActivityEvent[] }) {
+  const fileHref = useFileHref();
   const [range, setRange] = React.useState<ActivityRange>(12);
   const a = React.useMemo(() => buildActivity(events, cards, range, report.now), [events, cards, range, report.now]);
   const inRange = a.months.reduce((n, m) => n + m.created + m.updated + m.docs, 0);
@@ -104,11 +106,16 @@ export function ActivityTab({ report, cards, events }: { report: Report; cards: 
           {a.recent.map((e, i) => {
             const meta = EVENT_META[e.kind];
             const Icon = meta.icon;
+            const fileTarget = e.href?.startsWith("/files/") ? fileHref(e.href) : null;
             const link =
               e.href?.startsWith("/files/") ? (
-                <a href={e.href} target="_blank" rel="noreferrer noopener" className="truncate font-medium hover:text-primary hover:underline">
-                  {e.label}
-                </a>
+                fileTarget ? (
+                  <a href={fileTarget} target="_blank" rel="noreferrer noopener" className="truncate font-medium hover:text-primary hover:underline">
+                    {e.label}
+                  </a>
+                ) : (
+                  <span className="truncate font-medium">{e.label}</span>
+                )
               ) : e.href ? (
                 <AppLink href={e.href} className="truncate font-medium hover:text-primary hover:underline">
                   {e.label}

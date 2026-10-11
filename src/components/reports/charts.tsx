@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ChevronDown, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
+import { useFileHref } from "@/components/docs/docs-store";
 import { AppLink } from "@/components/shell/app-link";
 import type { Item } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -150,11 +151,14 @@ export function scoreColor(score: number) {
 // -------------------------------------------------------------- item lists
 
 export function ItemLink({ item, className }: { item: Item; className?: string }) {
+  const fileHref = useFileHref();
   const cls = cn("truncate hover:text-primary hover:underline", className);
   if (!item.href) return <span className={cls}>{item.label}</span>;
   if (item.href.startsWith("/files/")) {
+    const target = fileHref(item.href);
+    if (!target) return <span className={cls}>{item.label}</span>; // online copy, never uploaded to Drive
     return (
-      <a href={item.href} target="_blank" rel="noreferrer noopener" className={cls}>
+      <a href={target} target="_blank" rel="noreferrer noopener" className={cls}>
         {item.label}
       </a>
     );

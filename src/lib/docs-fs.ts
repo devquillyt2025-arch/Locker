@@ -7,7 +7,10 @@ import path from "node:path";
 // outside docs/ is reachable (via "..", a drive letter, or a symlink), and
 // the file must actually exist.
 
-export const DOCS_ROOT = path.resolve(process.cwd(), "docs");
+// LOCKER_DOCS_DIR overrides the folder (used by tests, like LOCKER_DATA_DIR).
+export const DOCS_ROOT = process.env.LOCKER_DOCS_DIR
+  ? path.resolve(process.env.LOCKER_DOCS_DIR)
+  : path.resolve(process.cwd(), "docs");
 
 export const CONTENT_TYPES: Record<string, string> = {
   ".pdf": "application/pdf",

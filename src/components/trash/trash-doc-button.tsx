@@ -4,6 +4,7 @@ import * as React from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { restoreDocAction, trashDocAction } from "@/app/trash-actions";
+import { useIsOnlineCopy } from "@/components/docs/docs-store";
 import { cn } from "@/lib/utils";
 
 // "Move to Trash" for one document file. Reversible, so there is no confirm
@@ -20,6 +21,10 @@ export function TrashDocButton({
   className?: string;
 }) {
   const [busy, setBusy] = React.useState(false);
+  const onlineCopy = useIsOnlineCopy();
+
+  // The files aren't on this server, so there is nothing to move to the Trash here.
+  if (onlineCopy) return null;
 
   async function trash() {
     setBusy(true);

@@ -15,6 +15,13 @@
       "when": 1790405638984,
       "tag": "0001_low_blizzard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791732250668,
+      "tag": "0002_motionless_shinobi_shaw",
+      "breakpoints": true
     }
   ]
 }

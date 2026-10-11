@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { addLinkToCard, cardIdsWithDriveFile, linksForLocalUrl, removeDriveLinks } from "@/lib/cards";
 import { fileUrlFromRelPath, isDriveEligiblePath } from "@/lib/docs-types";
 import { resolveDocFile } from "@/lib/docs-fs";
+import { syncDocsQuietly } from "@/lib/docs-db";
 import { DriveError, disconnect, driveOpenUrl, uploadLocalFile } from "@/lib/drive";
 
 export type DriveUploadResult =
@@ -75,7 +76,9 @@ export async function uploadDocToDriveAction(relPath: string): Promise<DriveUplo
 // Called once after a batch (or a single upload) so every page picks up the new
 // links and the "On Drive" badges.
 export async function refreshAfterDriveAction(): Promise<void> {
-  await requireUser();
+  const user = await requireUser();
+  // Save the new Drive links so the online copy lists them too.
+  await syncDocsQuietly(user.id);
   revalidatePath("/", "layout");
 }
 
