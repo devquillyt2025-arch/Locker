@@ -3,11 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { PIN_COOKIE, pinEnabled } from "@/lib/pin-session";
+import { PIN_COOKIE } from "@/lib/pin-session";
 import { createCard, trashCard, updateCard } from "@/lib/cards";
 import { cardInputSchema } from "@/lib/validation";
 import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
 
 export type ActionState = {
   ok: boolean;
@@ -95,11 +94,6 @@ export async function deleteCardAction(id: string): Promise<void> {
 }
 
 export async function signOutAction(): Promise<void> {
-  if (pinEnabled()) {
-    (await cookies()).delete(PIN_COOKIE); // locks the app: the PIN is asked for again
-  } else {
-    const supabase = await createClient();
-    await supabase.auth.signOut();
-  }
+  (await cookies()).delete(PIN_COOKIE); // locks the app: the PIN is asked for again
   redirect("/login");
 }

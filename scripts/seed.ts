@@ -1,14 +1,14 @@
 // Seed script — fake data and dummy Drive URLs only. Never run this
 // against real personal data.
 //
-// Requires a real Supabase auth user id: sign in once via the app first,
-// then find your user id in Supabase Dashboard -> Authentication -> Users,
-// and run: SEED_USER_ID=<uuid> npm run db:seed
+// Use the owner's fixed user id (DEV_USER_ID, default
+// 00000000-0000-0000-0000-000000000001 — see src/lib/auth.ts):
+//   SEED_USER_ID=<uuid> npm run db:seed
 import { createCard } from "../src/lib/cards";
 
 const userId = process.env.SEED_USER_ID;
 if (!userId) {
-  console.error("Set SEED_USER_ID to your Supabase auth user id (sign in once first).");
+  console.error("Set SEED_USER_ID to the owner's user id (see src/lib/auth.ts).");
   process.exit(1);
 }
 

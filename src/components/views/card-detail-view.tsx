@@ -9,6 +9,7 @@ import {
   FileText,
   FolderOpen,
   Image as ImageIcon,
+  Lock,
   Pencil,
   StickyNote,
 } from "lucide-react";
@@ -217,9 +218,10 @@ export function CardDetailView({ id }: { id: string }) {
                   >
                     <dt className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
                       {f.key}
+                      {f.isSecret && <Lock className="size-3 shrink-0 text-amber-500" aria-label="Secret" />}
                     </dt>
                     <dd>
-                      <FieldValue value={f.value} isSecret={f.isSecret} />
+                      <FieldValue field={f} />
                     </dd>
                   </div>
                 ))}

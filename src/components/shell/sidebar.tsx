@@ -3,6 +3,7 @@
 import { AppLink as Link } from "@/components/shell/app-link";
 import { usePathname } from "next/navigation";
 import {
+  BookUser,
   ChevronsUpDown,
   History,
   ChartNoAxesCombined,
@@ -22,6 +23,7 @@ import {
   Lock,
   X,
 } from "lucide-react";
+import { VaultStatusButton } from "@/components/vault/vault-status";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/app/actions";
@@ -64,6 +66,7 @@ export function Sidebar({
   const hideWhenCollapsed = collapsed ? "md:hidden" : "";
 
   const isHome = pathname === "/";
+  const isInfo = pathname === "/info";
   // Categories are tabs inside this page now, so it stays highlighted for all of them.
   const isAllCards = pathname === "/cards";
   const isRecents = pathname === "/recents";
@@ -154,11 +157,20 @@ export function Sidebar({
             Ctrl K
           </kbd>
         </button>
+        <VaultStatusButton collapsed={collapsed} />
         <NavItem
           href="/"
           icon={Home}
           label="Home"
           active={isHome}
+          collapsed={collapsed}
+          onNavigate={onCloseMobile}
+        />
+        <NavItem
+          href="/info"
+          icon={BookUser}
+          label="Info"
+          active={isInfo}
           collapsed={collapsed}
           onNavigate={onCloseMobile}
         />

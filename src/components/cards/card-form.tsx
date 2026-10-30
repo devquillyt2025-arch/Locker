@@ -17,12 +17,16 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { CARD_TYPES, type CardType } from "@/db/schema";
-import { CARD_TYPE_META } from "@/lib/card-types";
+import { CARD_TEMPLATES, CARD_TYPE_META } from "@/lib/card-types";
 import { parseLinkUrl } from "@/lib/drive-url";
 import type { ActionState } from "@/app/actions";
 import type { CardWithDetails, LinkInput } from "@/lib/cards";
+import { newRow, rowsFromCard, useFieldRows, type FieldRow } from "@/components/cards/use-field-rows";
+import { lockedText } from "@/components/cards/field-value";
+import { cn } from "@/lib/utils";
 
-type FieldRow = { key: string; value: string; isSecret: boolean };
+const templateRows = (t: CardType): FieldRow[] =>
+  (CARD_TEMPLATES[t] ?? []).map((f) => newRow(f.key, f.isSecret, true));
 
 const initialState: ActionState = { ok: true };
 
@@ -40,13 +44,12 @@ export function CardForm({
   const [state, formAction] = useActionState(action, initialState);
 
   const [type, setType] = useState<CardType>(card?.type ?? defaultType ?? "note");
+  const fields = useFieldRows(() => (card ? rowsFromCard(card) : templateRows(defaultType ?? "note")));
+  const { rows: fieldRows, setRows: setFieldRows } = fields;
   const [aliases, setAliases] = useState<string[]>(card?.aliases ?? []);
   const [aliasDraft, setAliasDraft] = useState("");
   const [tags, setTags] = useState<string[]>(card?.tags ?? []);
   const [tagDraft, setTagDraft] = useState("");
-  const [fieldRows, setFieldRows] = useState<FieldRow[]>(
-    card?.fields.map((f) => ({ key: f.key, value: f.value, isSecret: f.isSecret })) ?? []
-  );
   const [linkRows, setLinkRows] = useState<LinkInput[]>(
     card?.links.map((l) => ({
       label: l.label,
@@ -80,15 +83,20 @@ export function CardForm({
   }
 
   function addFieldRow() {
-    setFieldRows([...fieldRows, { key: "", value: "", isSecret: false }]);
+    setFieldRows((prev) => [...prev, newRow()]);
   }
 
-  function updateFieldRow(index: number, patch: Partial<FieldRow>) {
-    setFieldRows(fieldRows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  function removeFieldRow(id: string) {
+    setFieldRows((prev) => prev.filter((r) => r.id !== id));
   }
 
-  function removeFieldRow(index: number) {
-    setFieldRows(fieldRows.filter((_, i) => i !== index));
+  // A new card starts with its type's usual details, as long as nothing has been typed yet.
+  function changeType(next: CardType) {
+    setType(next);
+    if (card) return;
+    setFieldRows((prev) =>
+      prev.every((r) => r.fromTemplate || (r.key === "" && r.value === "")) ? templateRows(next) : prev
+    );
   }
 
   function addLink() {
@@ -114,10 +122,14 @@ export function CardForm({
   }
 
   return (
-    <form action={formAction}>
+    <form
+      action={formAction}
+      // Never submit while a secret is still being encrypted.
+      onSubmit={(e) => fields.encrypting && e.preventDefault()}
+    >
       <input type="hidden" name="aliases" value={JSON.stringify(aliases)} />
       <input type="hidden" name="tags" value={JSON.stringify(tags)} />
-      <input type="hidden" name="fields" value={JSON.stringify(fieldRows)} />
+      <input type="hidden" name="fields" value={JSON.stringify(fields.payload)} />
       <input type="hidden" name="links" value={JSON.stringify(linkRows)} />
 
       <div className="grid grid-cols-1 gap-6 pb-8 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] xl:gap-8">
@@ -127,7 +139,7 @@ export function CardForm({
             <div className="grid gap-4 @lg:grid-cols-[14rem_minmax(0,1fr)]">
               <div className="space-y-2">
                 <Label htmlFor="type">Type</Label>
-                <Select name="type" value={type} onValueChange={(v) => setType(v as CardType)}>
+                <Select name="type" value={type} onValueChange={(v) => changeType(v as CardType)}>
                   <SelectTrigger id="type" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -264,28 +276,45 @@ export function CardForm({
               on screen and keep it out of search.
             </p>
             <div className="space-y-2">
-              {fieldRows.map((row, i) => (
-                <div key={i} className="flex flex-wrap items-center gap-2">
+              {fieldRows.map((row) => (
+                <div key={row.id} className="flex flex-wrap items-center gap-2">
                   <Input
                     placeholder="Key (e.g. IFSC)"
                     aria-label="Field key"
                     value={row.key}
-                    onChange={(e) => updateFieldRow(i, { key: e.target.value })}
+                    onChange={(e) => fields.update(row.id, { key: e.target.value })}
                     className="w-full @md:w-44"
                   />
-                  <Input
-                    placeholder="Value"
-                    aria-label="Field value"
-                    value={row.value}
-                    onChange={(e) => updateFieldRow(i, { value: e.target.value })}
-                    className="min-w-0 flex-1 basis-32"
-                  />
+                  {row.isSecret && !row.opened ? (
+                    // Locked secret: nothing to show or type until the vault is unlocked.
+                    <Input
+                      key="locked"
+                      readOnly
+                      value=""
+                      aria-label="Field value"
+                      placeholder={row.sealed ? `${lockedText(row.sealed)} · click to unlock` : "Secret · click to unlock and fill in"}
+                      onClick={() => void fields.requestUnlock()}
+                      onFocus={() => void fields.requestUnlock()}
+                      className="min-w-0 flex-1 basis-32 cursor-pointer font-mono"
+                    />
+                  ) : (
+                    <Input
+                      key="open"
+                      placeholder="Value"
+                      aria-label="Field value"
+                      value={row.value}
+                      onChange={(e) => fields.update(row.id, { value: e.target.value })}
+                      autoComplete="off"
+                      spellCheck={row.isSecret ? false : undefined}
+                      className={cn("min-w-0 flex-1 basis-32", row.isSecret && "font-mono")}
+                    />
+                  )}
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     title={row.isSecret ? "Secret" : "Not secret"}
-                    onClick={() => updateFieldRow(i, { isSecret: !row.isSecret })}
+                    onClick={() => void fields.toggleSecret(row.id)}
                   >
                     {row.isSecret ? (
                       <Lock className="text-amber-500" />
@@ -298,7 +327,7 @@ export function CardForm({
                     variant="ghost"
                     size="icon"
                     title="Remove field"
-                    onClick={() => removeFieldRow(i)}
+                    onClick={() => removeFieldRow(row.id)}
                   >
                     <X />
                   </Button>
@@ -331,7 +360,7 @@ export function CardForm({
         <Button type="button" variant="ghost" size="lg" asChild>
           <Link href={cancelHref}>Cancel</Link>
         </Button>
-        <SubmitButton isEdit={!!card} />
+        <SubmitButton isEdit={!!card} encrypting={fields.encrypting} />
       </div>
     </form>
   );
@@ -407,12 +436,12 @@ function ChipInput({
   );
 }
 
-function SubmitButton({ isEdit }: { isEdit: boolean }) {
+function SubmitButton({ isEdit, encrypting }: { isEdit: boolean; encrypting: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="lg" disabled={pending}>
-      {pending && <Loader2 className="animate-spin" />}
-      {pending ? "Saving..." : isEdit ? "Save changes" : "Create card"}
+    <Button type="submit" size="lg" disabled={pending || encrypting}>
+      {(pending || encrypting) && <Loader2 className="animate-spin" />}
+      {pending ? "Saving..." : encrypting ? "Encrypting..." : isEdit ? "Save changes" : "Create card"}
     </Button>
   );
 }

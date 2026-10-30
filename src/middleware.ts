@@ -1,18 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/middleware";
 import { matchAppRoute } from "@/lib/app-routes";
-import { PIN_COOKIE, pinEnabled, verifySessionToken } from "@/lib/pin-session";
-
-function isDevBypass() {
-  // See src/lib/auth.ts for the matching requireUser() bypass and why this
-  // is safe against accidentally shipping to production. Read live (not
-  // hoisted to a module-level constant) so a dev server that was already
-  // running before SKIP_AUTH was set doesn't get stuck on a stale value.
-  return process.env.SKIP_AUTH === "true" && process.env.NODE_ENV !== "production";
-}
+import { PIN_COOKIE, isDevBypass, pinEnabled, verifySessionToken } from "@/lib/pin-session";
 
 // URLs that exist outside the app shell's own pages.
-const OTHER_ROUTES = ["/login", "/auth/", "/api/drive/", "/files/", "/_next/", "/__nextjs"];
+const OTHER_ROUTES = ["/login", "/api/drive/", "/files/", "/_next/", "/__nextjs"];
 
 function isKnownPath(pathname: string) {
   if (OTHER_ROUTES.some((r) => pathname === r || pathname.startsWith(r))) return true;
@@ -23,8 +14,8 @@ function isKnownPath(pathname: string) {
   }
 }
 
-// Login-PIN mode (LOCKER_PIN is set): everything except /login needs the signed
-// PIN cookie. No Supabase round trip is made in this mode.
+// Everything except /login needs the signed PIN cookie. With no LOCKER_PIN set
+// no cookie can verify, so the whole app stays locked on /login.
 async function pinGate(request: NextRequest) {
   const unlocked = await verifySessionToken(request.cookies.get(PIN_COOKIE)?.value);
   const onLogin = request.nextUrl.pathname === "/login";
@@ -39,13 +30,9 @@ async function pinGate(request: NextRequest) {
 }
 
 export async function middleware(request: NextRequest) {
-  // The PIN takes priority over SKIP_AUTH and Google sign-in: with a PIN set,
-  // neither can be used to get around it.
-  const response = pinEnabled()
-    ? await pinGate(request)
-    : isDevBypass()
-      ? NextResponse.next()
-      : await updateSession(request);
+  // The PIN takes priority over SKIP_AUTH: with a PIN set, the dev bypass
+  // can't be used to get around it.
+  const response = !pinEnabled() && isDevBypass() ? NextResponse.next() : await pinGate(request);
 
   // Sign-in redirects (and anything else that isn't a plain pass-through)
   // win. Otherwise, an unknown URL must answer 404. The app's catch-all page
@@ -53,10 +40,7 @@ export async function middleware(request: NextRequest) {
   // it knows the URL is bad the 200 status has already been sent.
   const passthrough = !response.headers.has("location");
   if (passthrough && !isKnownPath(request.nextUrl.pathname)) {
-    const notFound = NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
-    // keep any refreshed session cookies from updateSession
-    for (const cookie of response.cookies.getAll()) notFound.cookies.set(cookie);
-    return notFound;
+    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
   return response;
 }

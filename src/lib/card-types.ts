@@ -1,6 +1,8 @@
 import {
+  CreditCard,
   IdCard,
   Landmark,
+  UserRound,
   ShieldCheck,
   Car,
   Home,
@@ -16,6 +18,12 @@ export const CARD_TYPE_META: Record<
   CardType,
   { label: string; plural: string; icon: LucideIcon; tone: string }
 > = {
+  personal: {
+    label: "Personal",
+    plural: "Personal details",
+    icon: UserRound,
+    tone: "bg-pink-500/12 text-pink-700 dark:text-pink-300",
+  },
   id_doc: {
     label: "ID Document",
     plural: "ID Documents",
@@ -27,6 +35,12 @@ export const CARD_TYPE_META: Record<
     plural: "Banking",
     icon: Landmark,
     tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+  },
+  payment_card: {
+    label: "Payment card",
+    plural: "Payment cards",
+    icon: CreditCard,
+    tone: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
   },
   insurance: {
     label: "Insurance",
@@ -70,4 +84,32 @@ export const CARD_TYPE_META: Record<
     icon: StickyNote,
     tone: "bg-stone-500/14 text-stone-700 dark:text-stone-300",
   },
+};
+
+// Fields a new card of these types starts with (the form pre-fills them; empty
+// rows are dropped on save). Secret ones are encrypted in the browser.
+export const CARD_TEMPLATES: Partial<Record<CardType, { key: string; isSecret: boolean }[]>> = {
+  personal: [
+    { key: "Full name", isSecret: false },
+    { key: "Date of birth", isSecret: false },
+    { key: "Phone", isSecret: false },
+    { key: "Email", isSecret: false },
+    { key: "Address", isSecret: false },
+  ],
+  bank: [
+    { key: "Account holder", isSecret: false },
+    { key: "Account number", isSecret: true },
+    { key: "IFSC", isSecret: false },
+    { key: "Branch", isSecret: false },
+    { key: "Customer ID", isSecret: true },
+  ],
+  payment_card: [
+    { key: "Bank", isSecret: false },
+    { key: "Card type", isSecret: false },
+    { key: "Network", isSecret: false },
+    { key: "Name on card", isSecret: false },
+    { key: "Card number", isSecret: true },
+    { key: "Expiry", isSecret: false },
+    { key: "CVV", isSecret: true },
+  ],
 };

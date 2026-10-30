@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   pgSchema,
   uuid,
@@ -11,19 +10,18 @@ import {
   jsonb,
   index,
   uniqueIndex,
-  pgPolicy,
 } from "drizzle-orm/pg-core";
-import { authUid, authenticatedRole } from "drizzle-orm/supabase";
 
-// This Supabase project is SHARED with the Nook app. Every Locker table,
-// enum, and index lives in the `locker` Postgres schema via `pgSchema`
-// below — never `public`, `auth`, or `storage`. Do not add a `pgTable`/
-// `pgEnum` call anywhere in this app; always go through `lockerSchema`.
+// Every Locker table, enum, and index lives in the `locker` Postgres schema
+// via `pgSchema` below — never `public`. Do not add a `pgTable`/`pgEnum`
+// call anywhere in this app; always go through `lockerSchema`.
 export const lockerSchema = pgSchema("locker");
 
 export const CARD_TYPES = [
+  "personal",
   "id_doc",
   "bank",
+  "payment_card",
   "insurance",
   "vehicle",
   "property",
@@ -53,13 +51,10 @@ export const linkSourceEnum = lockerSchema.enum("link_source", LINK_SOURCES);
 export const linkKindEnum = lockerSchema.enum("link_kind", LINK_KINDS);
 
 // Every table carries `user_id` (denormalized, not just via a join to
-// `cards`) so a single equality check drives RLS on each table directly —
-// the Supabase-recommended shape for row-level policies. This app only
-// ever has one allowlisted user, but the policies are real: they're what
-// protects the anon-key / PostgREST / future client-side Supabase access
-// paths. Server Actions here connect over a trusted direct DB connection
-// (service role) and additionally filter by the verified session's user id
-// in application code — see src/lib/auth.ts.
+// `cards`) so each query can scope to the owner with a single equality
+// check. The database is only ever reached over the trusted server-side
+// connection in src/db/client.ts; every query filters by the verified
+// session's user id in application code — see src/lib/auth.ts.
 
 export const cards = lockerSchema.table(
   "cards",
@@ -79,14 +74,8 @@ export const cards = lockerSchema.table(
   },
   (table) => [
     index("cards_user_id_idx").on(table.userId),
-    pgPolicy("owner_crud", {
-      for: "all",
-      to: authenticatedRole,
-      using: sql`${authUid} = ${table.userId}`,
-      withCheck: sql`${authUid} = ${table.userId}`,
-    }),
   ]
-).enableRLS();
+);
 
 export const fields = lockerSchema.table(
   "fields",
@@ -97,27 +86,23 @@ export const fields = lockerSchema.table(
       .notNull()
       .references(() => cards.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
-    // Plaintext for non-secret fields. For secret fields (phase 2) this
-    // holds the AES-256-GCM ciphertext, base64-encoded; iv/salt carry the
-    // per-field encryption params. The server never sees the passphrase or
-    // plaintext of a secret field.
+    // Plaintext for non-secret fields. For a secret field this holds the
+    // AES-256-GCM ciphertext (base64), encrypted in the browser with the key
+    // from the owner's passphrase (see `vaults` and lib/vault-crypto.ts); `iv`
+    // is its nonce. The server never sees the passphrase or a secret's
+    // plaintext, and refuses a secret that arrives unencrypted. An empty
+    // secret has value "" and no iv.
     value: text("value").notNull().default(""),
     isSecret: boolean("is_secret").notNull().default(false),
     iv: text("iv"),
-    salt: text("salt"),
-    masked: text("masked"), // e.g. "XXXX4417", shown in the UI without unlocking
+    salt: text("salt"), // unused: the key-derivation salt lives on the vault
+    masked: text("masked"), // e.g. "••4417", shown in the UI without unlocking
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [
     index("fields_card_id_idx").on(table.cardId),
-    pgPolicy("owner_crud", {
-      for: "all",
-      to: authenticatedRole,
-      using: sql`${authUid} = ${table.userId}`,
-      withCheck: sql`${authUid} = ${table.userId}`,
-    }),
   ]
-).enableRLS();
+);
 
 export const links = lockerSchema.table(
   "links",
@@ -136,14 +121,8 @@ export const links = lockerSchema.table(
   },
   (table) => [
     index("links_card_id_idx").on(table.cardId),
-    pgPolicy("owner_crud", {
-      for: "all",
-      to: authenticatedRole,
-      using: sql`${authUid} = ${table.userId}`,
-      withCheck: sql`${authUid} = ${table.userId}`,
-    }),
   ]
-).enableRLS();
+);
 
 // A copy of the document list that lives in docs/ on the computer holding the
 // files (see lib/docs-db.ts), plus where each one sits on Google Drive. The
@@ -174,14 +153,8 @@ export const documents = lockerSchema.table(
   },
   (table) => [
     uniqueIndex("documents_user_path_idx").on(table.userId, table.path),
-    pgPolicy("owner_crud", {
-      for: "all",
-      to: authenticatedRole,
-      using: sql`${authUid} = ${table.userId}`,
-      withCheck: sql`${authUid} = ${table.userId}`,
-    }),
   ]
-).enableRLS();
+);
 
 export const reminders = lockerSchema.table(
   "reminders",
@@ -202,14 +175,8 @@ export const reminders = lockerSchema.table(
   (table) => [
     index("reminders_card_id_idx").on(table.cardId),
     index("reminders_due_date_idx").on(table.dueDate),
-    pgPolicy("owner_crud", {
-      for: "all",
-      to: authenticatedRole,
-      using: sql`${authUid} = ${table.userId}`,
-      withCheck: sql`${authUid} = ${table.userId}`,
-    }),
   ]
-).enableRLS();
+);
 
 export const pushSubscriptions = lockerSchema.table(
   "push_subscriptions",
@@ -224,11 +191,20 @@ export const pushSubscriptions = lockerSchema.table(
   },
   (table) => [
     index("push_subscriptions_user_id_idx").on(table.userId),
-    pgPolicy("owner_crud", {
-      for: "all",
-      to: authenticatedRole,
-      using: sql`${authUid} = ${table.userId}`,
-      withCheck: sql`${authUid} = ${table.userId}`,
-    }),
   ]
-).enableRLS();
+);
+
+// One row per owner once they set a passphrase for secret fields. It holds
+// only what the browser needs to re-derive the key (KDF salt + iterations)
+// and a known value encrypted with that key, to tell a right passphrase from
+// a wrong one. Neither the passphrase nor the key is ever stored or sent.
+export const vaults = lockerSchema.table("vaults", {
+  userId: uuid("user_id").primaryKey(),
+  kdf: text("kdf").notNull(),
+  iterations: integer("iterations").notNull(),
+  salt: text("salt").notNull(),
+  checkIv: text("check_iv").notNull(),
+  checkValue: text("check_value").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

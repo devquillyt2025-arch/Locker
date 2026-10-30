@@ -3,7 +3,7 @@ import { AppRoutes } from "@/components/app-routes";
 import { matchAppRoute } from "@/lib/app-routes";
 
 // One catch-all page for every URL inside the shell ("/", "/cards",
-// "/cards/new", "/cards/<id>", "/cards/<id>/edit", "/documents",
+// "/cards/new", "/cards/<id>", "/cards/<id>/edit", "/info", "/documents",
 // "/recents", "/structure", "/reports", "/trash"). It only exists so that hard loads and reloads of any of
 // those URLs work; in-app navigation never reaches the server (see AppLink).
 //

@@ -6,6 +6,9 @@ export type FieldInput = {
   key: string;
   value: string;
   isSecret: boolean;
+  /** Set only on an encrypted secret (see lib/vault-crypto.ts). */
+  iv?: string | null;
+  masked?: string | null;
 };
 
 export type LinkInput = {
@@ -108,6 +111,8 @@ export async function createCard(userId: string, input: CardInput): Promise<Card
           key: field.key,
           value: field.value,
           isSecret: field.isSecret,
+          iv: field.iv ?? null,
+          masked: field.masked ?? null,
           sortOrder: index,
         }))
       );
@@ -166,6 +171,8 @@ export async function updateCard(
           key: field.key,
           value: field.value,
           isSecret: field.isSecret,
+          iv: field.iv ?? null,
+          masked: field.masked ?? null,
           sortOrder: index,
         }))
       );
@@ -363,4 +370,60 @@ export async function cardLinkState(userId: string, cardId: string, url: string)
     .from(links)
     .where(and(eq(links.cardId, cardId), eq(links.userId, userId), eq(links.url, url)));
   return { exists: true, hasUrl: Boolean(dup) };
+}
+
+// ------------------------------------------------------------ single facts (Info)
+
+/** A live card with exactly this title (case-insensitive), if there is one. */
+export async function findCardByTitle(userId: string, title: string): Promise<{ id: string; type: CardType } | undefined> {
+  const [row] = await db
+    .select({ id: cards.id, type: cards.type })
+    .from(cards)
+    .where(and(eq(cards.userId, userId), isNull(cards.deletedAt), sql`lower(${cards.title}) = lower(${title})`))
+    .orderBy(desc(cards.updatedAt))
+    .limit(1);
+  return row;
+}
+
+/**
+ * Appends one field to a live card without touching anything else on it, unless
+ * the card already has a field with that name (any case) that holds a value.
+ * Returns "added", "exists" (left alone) or "missing" (no such card).
+ */
+export async function addFieldToCard(
+  userId: string,
+  cardId: string,
+  field: FieldInput
+): Promise<"added" | "exists" | "missing"> {
+  return db.transaction(async (tx) => {
+    const [owned] = await tx
+      .select({ id: cards.id })
+      .from(cards)
+      .where(and(eq(cards.id, cardId), eq(cards.userId, userId), isNull(cards.deletedAt)))
+      .for("update");
+    if (!owned) return "missing";
+
+    const existing = await tx
+      .select({ id: fields.id, key: fields.key, value: fields.value, sortOrder: fields.sortOrder })
+      .from(fields)
+      .where(and(eq(fields.cardId, cardId), eq(fields.userId, userId)));
+    const same = existing.find((f) => f.key.trim().toLowerCase() === field.key.trim().toLowerCase());
+    if (same && same.value !== "") return "exists";
+
+    const values = {
+      value: field.value,
+      isSecret: field.isSecret,
+      iv: field.iv ?? null,
+      masked: field.masked ?? null,
+    };
+    if (same) {
+      // An empty field of that name (e.g. a secret emptied by a vault reset): fill it in place.
+      await tx.update(fields).set(values).where(eq(fields.id, same.id));
+    } else {
+      const next = existing.reduce((m, f) => Math.max(m, f.sortOrder), -1) + 1;
+      await tx.insert(fields).values({ userId, cardId, key: field.key, sortOrder: next, ...values });
+    }
+    await tx.update(cards).set({ updatedAt: new Date() }).where(eq(cards.id, cardId));
+    return "added";
+  });
 }

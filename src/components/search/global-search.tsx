@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { LayoutGrid, Plus } from "lucide-react";
+import { BookUser, Copy, LayoutGrid, Plus } from "lucide-react";
+import { toast } from "sonner";
 import {
   CommandDialog,
   CommandEmpty,
@@ -11,10 +12,12 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { CARD_TYPE_META } from "@/lib/card-types";
-import { searchCards } from "@/lib/search";
+import { searchCards, searchFacts, type FactMatch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/components/shell/app-link";
 import { useCards } from "@/components/cards/cards-store";
+import { lockedText } from "@/components/cards/field-value";
+import { useVault } from "@/components/vault/vault-store";
 
 export function GlobalSearch({
   open,
@@ -29,6 +32,21 @@ export function GlobalSearch({
   // Instant: filters the cards already in memory, no server round trip.
   const deferredQuery = React.useDeferredValue(query);
   const results = React.useMemo(() => searchCards(cards, deferredQuery), [cards, deferredQuery]);
+  // Answers: the single detail asked for ("hdfc cvv"), ready to copy.
+  const answers = React.useMemo(() => searchFacts(cards, deferredQuery, 3), [cards, deferredQuery]);
+  const vault = useVault();
+
+  async function copyAnswer({ field }: FactMatch) {
+    onOpenChange(false);
+    try {
+      const value = await vault.reveal(field);
+      if (value === null) return;
+      await navigator.clipboard.writeText(value);
+      toast.success(`Copied ${field.key}`);
+    } catch {
+      toast.error("Couldn't copy");
+    }
+  }
 
   React.useEffect(() => {
     if (!open) setQuery("");
@@ -53,12 +71,12 @@ export function GlobalSearch({
       shouldFilter={false}
     >
       <CommandInput
-        placeholder="Search everything... (e.g. aadhaar, car insurance)"
+        placeholder="Search everything... (e.g. aadhaar, karnataka bank ifsc, hdfc cvv)"
         value={query}
         onValueChange={setQuery}
       />
       <CommandList>
-        {hasQuery && results.length === 0 && (
+        {hasQuery && results.length === 0 && answers.length === 0 && (
           <CommandEmpty>No matches for &quot;{query}&quot;.</CommandEmpty>
         )}
 
@@ -84,6 +102,33 @@ export function GlobalSearch({
               </CommandGroup>
             )}
           </>
+        )}
+
+        {hasQuery && answers.length > 0 && (
+          <CommandGroup heading="Answers">
+            {answers.map((a) => (
+              <CommandItem
+                key={a.field.id}
+                value={`answer-${a.field.id}`}
+                onSelect={() => void copyAnswer(a)}
+                className="flex items-center gap-2"
+              >
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                  <BookUser className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">
+                    {a.field.key}:{" "}
+                    <span className="font-mono">{a.field.isSecret ? lockedText(a.field) : a.field.value}</span>
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{a.card.title}</p>
+                </div>
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <Copy className="size-3" /> Copy
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
         )}
 
         {hasQuery && results.length > 0 && (

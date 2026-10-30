@@ -24,7 +24,10 @@ export function CardsView() {
   React.useEffect(() => {
     if (!trashedId) return;
     window.history.replaceState(null, "", "/cards");
+    // A fixed id makes a repeat run of this effect (React Strict Mode runs it
+    // twice in dev) update the same toast instead of stacking a second Undo.
     toast.success("Moved to Trash", {
+      id: `trashed-${trashedId}`,
       duration: 10000,
       action: {
         label: "Undo",

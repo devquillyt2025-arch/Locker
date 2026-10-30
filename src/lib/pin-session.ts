@@ -6,14 +6,23 @@
 // Node-side work and lives in pin.ts.
 //
 // The PIN itself comes from the LOCKER_PIN env var — never from source, because
-// this repository is public. When LOCKER_PIN is empty the PIN gate is off and
-// the original sign-in flow (Google / SKIP_AUTH) applies.
+// this repository is public. The PIN is the only way in: when LOCKER_PIN is
+// empty the whole app stays locked, except for the dev-only SKIP_AUTH bypass.
 
 export const PIN_COOKIE = "locker_pin";
 export const PIN_SESSION_SECONDS = 30 * 24 * 60 * 60;
 
 export function pinEnabled(): boolean {
   return (process.env.LOCKER_PIN ?? "").length > 0;
+}
+
+// Local-dev bypass for working without a PIN. Gated on NODE_ENV, not just the
+// env var, so it's structurally impossible for a production build (which
+// always sets NODE_ENV=production) to skip the lock no matter what SKIP_AUTH
+// is left set to. Read live, not hoisted to a module-level constant, so a dev
+// server already running before SKIP_AUTH was set doesn't get a stale value.
+export function isDevBypass(): boolean {
+  return process.env.SKIP_AUTH === "true" && process.env.NODE_ENV !== "production";
 }
 
 const enc = new TextEncoder();

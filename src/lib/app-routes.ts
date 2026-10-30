@@ -8,6 +8,7 @@ export type AppRoute =
   | { kind: "new-card" }
   | { kind: "card"; id: string }
   | { kind: "edit-card"; id: string }
+  | { kind: "info" }
   | { kind: "recents" }
   | { kind: "documents" }
   | { kind: "structure" }
@@ -22,6 +23,7 @@ export function matchAppRoute(parts: string[]): AppRoute | null {
   if (parts.length === 0) return { kind: "home" };
   const [a, b, c] = parts;
 
+  if (a === "info" && parts.length === 1) return { kind: "info" };
   if (a === "recents" && parts.length === 1) return { kind: "recents" };
   if (a === "documents" && parts.length === 1) return { kind: "documents" };
   if (a === "structure" && parts.length === 1) return { kind: "structure" };

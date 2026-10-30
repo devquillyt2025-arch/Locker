@@ -14,10 +14,30 @@ CREATE TABLE "locker"."cards" (
 	"tags" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"notes" text DEFAULT '' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted_at" timestamp with time zone
 );
 --> statement-breakpoint
-ALTER TABLE "locker"."cards" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "locker"."documents" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"path" text NOT NULL,
+	"name" text NOT NULL,
+	"folder" text DEFAULT '' NOT NULL,
+	"top" text DEFAULT '' NOT NULL,
+	"ext" text DEFAULT '' NOT NULL,
+	"kind" text DEFAULT 'other' NOT NULL,
+	"size" bigint DEFAULT 0 NOT NULL,
+	"modified" bigint DEFAULT 0 NOT NULL,
+	"description" text DEFAULT '' NOT NULL,
+	"original" text,
+	"absolute_path" text DEFAULT '' NOT NULL,
+	"drive_file_id" text,
+	"drive_url" text,
+	"uploaded_at" timestamp with time zone,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "locker"."fields" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -31,7 +51,6 @@ CREATE TABLE "locker"."fields" (
 	"sort_order" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "locker"."fields" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "locker"."links" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -44,7 +63,6 @@ CREATE TABLE "locker"."links" (
 	"sort_order" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "locker"."links" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "locker"."push_subscriptions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -56,7 +74,6 @@ CREATE TABLE "locker"."push_subscriptions" (
 	CONSTRAINT "push_subscriptions_endpoint_unique" UNIQUE("endpoint")
 );
 --> statement-breakpoint
-ALTER TABLE "locker"."push_subscriptions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "locker"."reminders" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -68,18 +85,13 @@ CREATE TABLE "locker"."reminders" (
 	"status" "locker"."reminder_status" DEFAULT 'pending' NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "locker"."reminders" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "locker"."fields" ADD CONSTRAINT "fields_card_id_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "locker"."cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "locker"."links" ADD CONSTRAINT "links_card_id_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "locker"."cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "locker"."reminders" ADD CONSTRAINT "reminders_card_id_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "locker"."cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "cards_user_id_idx" ON "locker"."cards" USING btree ("user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "documents_user_path_idx" ON "locker"."documents" USING btree ("user_id","path");--> statement-breakpoint
 CREATE INDEX "fields_card_id_idx" ON "locker"."fields" USING btree ("card_id");--> statement-breakpoint
 CREATE INDEX "links_card_id_idx" ON "locker"."links" USING btree ("card_id");--> statement-breakpoint
 CREATE INDEX "push_subscriptions_user_id_idx" ON "locker"."push_subscriptions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "reminders_card_id_idx" ON "locker"."reminders" USING btree ("card_id");--> statement-breakpoint
-CREATE INDEX "reminders_due_date_idx" ON "locker"."reminders" USING btree ("due_date");--> statement-breakpoint
-CREATE POLICY "owner_crud" ON "locker"."cards" AS PERMISSIVE FOR ALL TO "authenticated" USING ((select auth.uid()) = "locker"."cards"."user_id") WITH CHECK ((select auth.uid()) = "locker"."cards"."user_id");--> statement-breakpoint
-CREATE POLICY "owner_crud" ON "locker"."fields" AS PERMISSIVE FOR ALL TO "authenticated" USING ((select auth.uid()) = "locker"."fields"."user_id") WITH CHECK ((select auth.uid()) = "locker"."fields"."user_id");--> statement-breakpoint
-CREATE POLICY "owner_crud" ON "locker"."links" AS PERMISSIVE FOR ALL TO "authenticated" USING ((select auth.uid()) = "locker"."links"."user_id") WITH CHECK ((select auth.uid()) = "locker"."links"."user_id");--> statement-breakpoint
-CREATE POLICY "owner_crud" ON "locker"."push_subscriptions" AS PERMISSIVE FOR ALL TO "authenticated" USING ((select auth.uid()) = "locker"."push_subscriptions"."user_id") WITH CHECK ((select auth.uid()) = "locker"."push_subscriptions"."user_id");--> statement-breakpoint
-CREATE POLICY "owner_crud" ON "locker"."reminders" AS PERMISSIVE FOR ALL TO "authenticated" USING ((select auth.uid()) = "locker"."reminders"."user_id") WITH CHECK ((select auth.uid()) = "locker"."reminders"."user_id");
+CREATE INDEX "reminders_due_date_idx" ON "locker"."reminders" USING btree ("due_date");

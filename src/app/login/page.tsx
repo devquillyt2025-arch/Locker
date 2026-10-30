@@ -1,14 +1,12 @@
 import { Lock } from "lucide-react";
 import { pinEnabled } from "@/lib/pin-session";
-import { LoginButton } from "./login-button";
 import { PinForm } from "./pin-form";
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
-  const { error } = await searchParams;
+// Rendered per request so it reflects LOCKER_PIN as the server sees it now,
+// not as it was at build time.
+export const dynamic = "force-dynamic";
+
+export default function LoginPage() {
   const usePin = pinEnabled();
 
   return (
@@ -21,12 +19,16 @@ export default async function LoginPage({
         <p className="mt-1.5 text-sm text-muted-foreground">
           {usePin ? "Enter your PIN to unlock." : "Your private index of documents, accounts and details."}
         </p>
-        {!usePin && error === "not_allowed" && (
-          <p className="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            That Google account isn&apos;t allowed to access this Locker.
+        {usePin ? (
+          <div className="mt-6">
+            <PinForm />
+          </div>
+        ) : (
+          <p className="mt-5 rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+            No login PIN is set on this server. Set <code>LOCKER_PIN</code> and <code>PIN_SESSION_SECRET</code>{" "}
+            in the environment, then restart.
           </p>
         )}
-        <div className={usePin ? "mt-6" : "mt-6 flex justify-center"}>{usePin ? <PinForm /> : <LoginButton />}</div>
       </div>
     </div>
   );

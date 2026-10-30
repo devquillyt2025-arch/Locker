@@ -7,6 +7,7 @@ import { NewCardView } from "@/components/views/new-card-view";
 import { CardDetailView } from "@/components/views/card-detail-view";
 import { EditCardView } from "@/components/views/edit-card-view";
 import { RecentsView } from "@/components/views/recents-view";
+import { InfoView } from "@/components/views/info-view";
 import { DocumentsView } from "@/components/views/documents-view";
 import { StructureView } from "@/components/views/structure-view";
 import { TrashView } from "@/components/views/trash-view";
@@ -30,6 +31,8 @@ function resolve(pathname: string) {
       return <CardDetailView id={route.id} />;
     case "edit-card":
       return <EditCardView id={route.id} />;
+    case "info":
+      return <InfoView />;
     case "recents":
       return <RecentsView />;
     case "documents":
