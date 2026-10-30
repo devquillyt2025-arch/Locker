@@ -48,104 +48,114 @@ export function InfoView() {
   const factCount = withFacts.reduce((n, c) => n + c.fields.filter(hasValue).length, 0);
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="Info"
-        description="Just the facts — every detail from your cards, without the documents."
-        actions={
-          <Button onClick={() => setAdding(true)}>
-            <Plus /> Add info
-          </Button>
-        }
-      />
-
-      <div className="relative mb-6">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Ask for a detail — e.g. karnataka bank ifsc, hdfc cvv, my pan"
-          aria-label="Search details"
-          className="h-12 rounded-xl pr-10 pl-10 text-base"
+    // The page fills the pane and never scrolls itself: the header, search box
+    // and section links stay put, and only the details below the divider scroll.
+    <PageContainer className="flex h-full flex-col pb-0 lg:pb-0">
+      <div className="shrink-0 border-b pb-4">
+        <PageHeader
+          className="mb-4"
+          title="Info"
+          description="Just the facts — every detail from your cards, without the documents."
+          actions={
+            <Button onClick={() => setAdding(true)}>
+              <Plus /> Add info
+            </Button>
+          }
         />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            title="Clear"
-            className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
 
-      {searching ? (
-        <section aria-label="Answers" className="space-y-2">
-          {answers.length > 0 ? (
-            <ul className="divide-y rounded-2xl border bg-card">
-              {answers.map(({ card, field }, i) => (
-                <li
-                  key={field.id}
-                  data-answer={i === 0 ? "top" : undefined}
-                  className={cn("grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-center sm:gap-4", i === 0 && "bg-primary/5")}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <TypeIcon type={card.type} className="size-7 rounded-lg [&_svg]:size-3.5" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{field.key}</p>
-                      <Link href={`/cards/${card.id}`} className="block truncate text-xs text-muted-foreground hover:underline">
-                        {card.title}
-                      </Link>
-                    </div>
-                  </div>
-                  <FieldValue field={field} wrap className="pl-[2.375rem] sm:pl-0" />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
-              No detail matches “{deferred}”.
-              {cardHits.length > 0 && (
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {cardHits.map(({ card }) => (
-                    <Button key={card.id} variant="outline" size="sm" asChild>
-                      <Link href={`/cards/${card.id}`}>{card.title}</Link>
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Ask for a detail — e.g. karnataka bank ifsc, hdfc cvv, my pan"
+            aria-label="Search details"
+            className="h-12 rounded-xl pr-10 pl-10 text-base"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              title="Clear"
+              className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+            >
+              <X className="size-4" />
+            </button>
           )}
-        </section>
-      ) : sections.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-16 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-            <FileLock2 className="size-5" />
-          </span>
-          <p className="mt-4 font-serif text-xl">No details yet</p>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Add an IFSC, a card number or your PAN — anything you look up often.
-          </p>
-          <Button className="mt-5" onClick={() => setAdding(true)}>
-            <Plus /> Add info
-          </Button>
         </div>
-      ) : (
-        <>
-          <nav aria-label="Sections" className="mb-6 flex flex-wrap gap-2">
+
+        {!searching && sections.length > 0 && (
+          // One row that scrolls sideways on a narrow screen, so the fixed part stays short.
+          <nav aria-label="Sections" className="-mx-1 mt-4 flex items-center gap-2 overflow-x-auto px-1">
             {sections.map((s) => (
               <a
                 key={s.type}
                 href={`#info-${s.type}`}
-                className="rounded-full border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="shrink-0 rounded-full border px-3 py-1 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {CARD_TYPE_META[s.type].plural} <span className="tabular-nums">{s.cards.length}</span>
               </a>
             ))}
-            <span className="ml-auto self-center text-xs text-muted-foreground">{factCount} details</span>
+            <span className="ml-auto shrink-0 pl-2 text-xs whitespace-nowrap text-muted-foreground">{factCount} details</span>
           </nav>
+        )}
+      </div>
+
+      {/* Side padding + negative margin keep the cards' shadows from being clipped by overflow:auto. */}
+      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pt-6 pb-6 lg:pb-8">
+        {searching ? (
+          <section aria-label="Answers" className="space-y-2">
+            {answers.length > 0 ? (
+              <ul className="divide-y rounded-2xl border bg-card">
+                {answers.map(({ card, field }, i) => (
+                  <li
+                    key={field.id}
+                    data-answer={i === 0 ? "top" : undefined}
+                    className={cn("grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-center sm:gap-4", i === 0 && "bg-primary/5")}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <TypeIcon type={card.type} className="size-7 rounded-lg [&_svg]:size-3.5" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{field.key}</p>
+                        <Link href={`/cards/${card.id}`} className="block truncate text-xs text-muted-foreground hover:underline">
+                          {card.title}
+                        </Link>
+                      </div>
+                    </div>
+                    <FieldValue field={field} wrap className="pl-[2.375rem] sm:pl-0" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
+                No detail matches “{deferred}”.
+                {cardHits.length > 0 && (
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {cardHits.map(({ card }) => (
+                      <Button key={card.id} variant="outline" size="sm" asChild>
+                        <Link href={`/cards/${card.id}`}>{card.title}</Link>
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        ) : sections.length === 0 ? (
+          <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-16 text-center">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <FileLock2 className="size-5" />
+            </span>
+            <p className="mt-4 font-serif text-xl">No details yet</p>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              Add an IFSC, a card number or your PAN — anything you look up often.
+            </p>
+            <Button className="mt-5" onClick={() => setAdding(true)}>
+              <Plus /> Add info
+            </Button>
+          </div>
+        ) : (
           <div className="space-y-8">
             {sections.map((s) => (
               <section key={s.type} id={`info-${s.type}`} aria-labelledby={`info-${s.type}-h`} className="scroll-mt-6">
@@ -160,8 +170,8 @@ export function InfoView() {
               </section>
             ))}
           </div>
-        </>
-      )}
+        )}
+      </div>
 
       <AddInfoDialog open={adding} onOpenChange={setAdding} />
     </PageContainer>
