@@ -16,8 +16,6 @@ import { searchCards, searchFacts, type FactMatch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/components/shell/app-link";
 import { useCards } from "@/components/cards/cards-store";
-import { lockedText } from "@/components/cards/field-value";
-import { useVault } from "@/components/vault/vault-store";
 
 export function GlobalSearch({
   open,
@@ -34,14 +32,11 @@ export function GlobalSearch({
   const results = React.useMemo(() => searchCards(cards, deferredQuery), [cards, deferredQuery]);
   // Answers: the single detail asked for ("hdfc cvv"), ready to copy.
   const answers = React.useMemo(() => searchFacts(cards, deferredQuery, 3), [cards, deferredQuery]);
-  const vault = useVault();
 
   async function copyAnswer({ field }: FactMatch) {
     onOpenChange(false);
     try {
-      const value = await vault.reveal(field);
-      if (value === null) return;
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(field.value);
       toast.success(`Copied ${field.key}`);
     } catch {
       toast.error("Couldn't copy");
@@ -119,7 +114,7 @@ export function GlobalSearch({
                 <div className="min-w-0 flex-1">
                   <p className="truncate">
                     {a.field.key}:{" "}
-                    <span className="font-mono">{a.field.isSecret ? lockedText(a.field) : a.field.value}</span>
+                    <span className="font-mono">{a.field.value}</span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">{a.card.title}</p>
                 </div>

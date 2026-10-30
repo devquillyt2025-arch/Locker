@@ -6,9 +6,6 @@ export type FieldInput = {
   key: string;
   value: string;
   isSecret: boolean;
-  /** Set only on an encrypted secret (see lib/vault-crypto.ts). */
-  iv?: string | null;
-  masked?: string | null;
 };
 
 export type LinkInput = {
@@ -111,8 +108,6 @@ export async function createCard(userId: string, input: CardInput): Promise<Card
           key: field.key,
           value: field.value,
           isSecret: field.isSecret,
-          iv: field.iv ?? null,
-          masked: field.masked ?? null,
           sortOrder: index,
         }))
       );
@@ -171,8 +166,6 @@ export async function updateCard(
           key: field.key,
           value: field.value,
           isSecret: field.isSecret,
-          iv: field.iv ?? null,
-          masked: field.masked ?? null,
           sortOrder: index,
         }))
       );
@@ -410,14 +403,9 @@ export async function addFieldToCard(
     const same = existing.find((f) => f.key.trim().toLowerCase() === field.key.trim().toLowerCase());
     if (same && same.value !== "") return "exists";
 
-    const values = {
-      value: field.value,
-      isSecret: field.isSecret,
-      iv: field.iv ?? null,
-      masked: field.masked ?? null,
-    };
+    const values = { value: field.value, isSecret: field.isSecret };
     if (same) {
-      // An empty field of that name (e.g. a secret emptied by a vault reset): fill it in place.
+      // An empty field of that name (e.g. left blank from a card template): fill it in place.
       await tx.update(fields).set(values).where(eq(fields.id, same.id));
     } else {
       const next = existing.reduce((m, f) => Math.max(m, f.sortOrder), -1) + 1;

@@ -6,7 +6,7 @@ export type FactConcept = {
   id: string;
   /** Lowercase; the first one is the suggested field name. */
   phrases: string[];
-  /** Fields of this kind should be kept secret (encrypted). */
+  /** Fields of this kind default to secret (kept off card previews). */
   secret?: boolean;
 };
 

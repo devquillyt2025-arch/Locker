@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCards } from "@/components/cards/cards-store";
-import { useVault } from "@/components/vault/vault-store";
 import { CARD_TYPES, type CardType } from "@/db/schema";
 import { CARD_TYPE_META } from "@/lib/card-types";
 import { SUGGESTED_KEYS, suggestsSecret } from "@/lib/fact-keys";
@@ -24,11 +23,9 @@ import { addInfoAction } from "@/app/info-actions";
 
 const NEW = "__new__";
 
-// "Add info": one detail, onto an existing card or a new one. A secret is
-// encrypted here, in the browser, before it is sent.
+// "Add info": one detail, onto an existing card or a new one.
 export function AddInfoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { cards } = useCards();
-  const vault = useVault();
   const sorted = React.useMemo(() => [...cards].sort((a, b) => a.title.localeCompare(b.title)), [cards]);
 
   const [subject, setSubject] = React.useState<string>("");
@@ -69,15 +66,9 @@ export function AddInfoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
     setBusy(true);
     try {
-      let field = { key: key.trim(), value: value.trim(), isSecret: false, iv: null as string | null, masked: null as string | null };
-      if (secret) {
-        if (!(await vault.requestUnlock())) return;
-        const sealed = await vault.seal(value.trim());
-        field = { key: key.trim(), value: sealed.value, isSecret: true, iv: sealed.iv, masked: sealed.masked };
-      }
       const result = await addInfoAction(
         subject === NEW ? { newCard: { title: newTitle.trim(), type: newType } } : { cardId: subject },
-        field
+        { key: key.trim(), value: value.trim(), isSecret: secret }
       );
       if (!result.ok) return setError(result.error);
       toast.success(result.message);
@@ -164,7 +155,7 @@ export function AddInfoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                 type="button"
                 variant="outline"
                 size="icon"
-                title={secret ? "Secret — encrypted before saving" : "Not secret"}
+                title={secret ? "Secret" : "Not secret"}
                 onClick={() => {
                   setSecretTouched(true);
                   setSecret(!secret);
@@ -175,8 +166,8 @@ export function AddInfoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             </div>
             <p className="text-xs text-muted-foreground">
               {secret
-                ? "Secret: encrypted in this browser with your passphrase before it is saved."
-                : "Not secret: saved as plain text and searchable."}
+                ? "Secret: kept off card previews, and its value isn't searched."
+                : "Not secret: its value is searchable too."}
             </p>
           </div>
 

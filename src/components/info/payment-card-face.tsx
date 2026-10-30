@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, Eye, EyeOff, Loader2, Pencil, Wifi } from "lucide-react";
+import { Check, Copy, Pencil, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { AppLink as Link } from "@/components/shell/app-link";
-import { FieldValue, lockedText } from "@/components/cards/field-value";
-import { useVault } from "@/components/vault/vault-store";
+import { FieldValue } from "@/components/cards/field-value";
 import { conceptOf } from "@/lib/fact-keys";
 import type { CardWithDetails } from "@/lib/cards";
 import { cn } from "@/lib/utils";
@@ -24,9 +23,7 @@ function groupCardNumber(n: string) {
 }
 
 // A payment card drawn like the real one, for paying online without it in hand.
-// Number and CVV stay masked until revealed (which asks for the passphrase).
 export function PaymentCardFace({ card }: { card: CardWithDetails }) {
-  const vault = useVault();
   const number = byConcept(card.fields, "card_number");
   const cvv = byConcept(card.fields, "cvv");
   const expiry = byConcept(card.fields, "expiry");
@@ -39,35 +36,8 @@ export function PaymentCardFace({ card }: { card: CardWithDetails }) {
   const shown = new Set([number, cvv, expiry, name, bank, network, kind, last4].filter(Boolean).map((f) => f!.id));
   const others = card.fields.filter((f) => !shown.has(f.id) && f.value !== "");
 
-  const [plain, setPlain] = React.useState<Record<string, string> | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (vault.status !== "unlocked") setPlain(null);
-  }, [vault.status]);
-
-  async function toggle() {
-    if (plain) return setPlain(null);
-    setBusy(true);
-    try {
-      const out: Record<string, string> = {};
-      for (const f of [number, cvv].filter(Boolean) as Field[]) {
-        const v = await vault.reveal(f);
-        if (v === null) return;
-        out[f.id] = v;
-      }
-      setPlain(out);
-    } catch {
-      toast.error("Couldn't decrypt this card.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const text = (f: Field | undefined) => (f ? (f.isSecret ? plain?.[f.id] ?? null : f.value) : null);
   const numberText = number
-    ? text(number) !== null
-      ? groupCardNumber(text(number)!)
-      : `•••• •••• ${lockedText(number)}`
+    ? groupCardNumber(number.value)
     : last4
       ? `•••• •••• •••• ${last4.value}`
       : "No card number yet";
@@ -92,7 +62,7 @@ export function PaymentCardFace({ card }: { card: CardWithDetails }) {
           <p className="min-w-0 flex-1 truncate font-mono text-lg tracking-widest sm:text-xl" data-card-number>
             {numberText}
           </p>
-          {number && <CopyChip label="card number" get={async () => text(number) ?? vault.reveal(number)} />}
+          {number && <CopyChip label="card number" value={number.value.replace(/\s/g, "")} />}
         </div>
 
         <div className="flex items-end justify-between gap-4 text-xs">
@@ -104,14 +74,14 @@ export function PaymentCardFace({ card }: { card: CardWithDetails }) {
             <p className="text-[10px] tracking-wider text-white/60 uppercase">Expires</p>
             <div className="flex items-center gap-1">
               <p className="font-mono font-medium">{expiry?.value ?? "—"}</p>
-              {expiry && <CopyChip label="expiry" get={async () => expiry.value} />}
+              {expiry && <CopyChip label="expiry" value={expiry.value} />}
             </div>
           </div>
           <div>
             <p className="text-[10px] tracking-wider text-white/60 uppercase">CVV</p>
             <div className="flex items-center gap-1">
-              <p className="font-mono font-medium" data-cvv>{cvv ? text(cvv) ?? "•••" : "—"}</p>
-              {cvv && <CopyChip label="CVV" get={async () => text(cvv) ?? vault.reveal(cvv)} />}
+              <p className="font-mono font-medium" data-cvv>{cvv?.value ?? "—"}</p>
+              {cvv && <CopyChip label="CVV" value={cvv.value} />}
             </div>
           </div>
           {network && <p className="self-end text-sm font-semibold italic">{network.value}</p>}
@@ -119,16 +89,6 @@ export function PaymentCardFace({ card }: { card: CardWithDetails }) {
       </div>
 
       <div className="flex max-w-md items-center gap-2">
-        {(number?.isSecret || cvv?.isSecret) && (
-          <button
-            type="button"
-            onClick={toggle}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs hover:bg-muted"
-          >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : plain ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-            {plain ? "Hide" : "Reveal"}
-          </button>
-        )}
         <Link href={`/cards/${card.id}`} className="min-w-0 flex-1 truncate text-xs text-muted-foreground hover:underline">
           {card.title}
         </Link>
@@ -157,13 +117,11 @@ export function PaymentCardFace({ card }: { card: CardWithDetails }) {
   );
 }
 
-function CopyChip({ label, get }: { label: string; get: () => Promise<string | null> }) {
+function CopyChip({ label, value }: { label: string; value: string }) {
   const [done, setDone] = React.useState(false);
   async function copy() {
     try {
-      const v = await get();
-      if (v === null) return;
-      await navigator.clipboard.writeText(label === "card number" ? v.replace(/\s/g, "") : v);
+      await navigator.clipboard.writeText(value);
       setDone(true);
       toast.success(`Copied ${label}`);
       setTimeout(() => setDone(false), 1500);

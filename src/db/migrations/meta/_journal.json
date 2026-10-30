@@ -15,6 +15,13 @@
       "when": 1793374603294,
       "tag": "0001_info_and_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793386292499,
+      "tag": "0002_drop_vaults",
+      "breakpoints": true
     }
   ]
 }

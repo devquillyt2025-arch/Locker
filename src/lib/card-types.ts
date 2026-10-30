@@ -87,7 +87,7 @@ export const CARD_TYPE_META: Record<
 };
 
 // Fields a new card of these types starts with (the form pre-fills them; empty
-// rows are dropped on save). Secret ones are encrypted in the browser.
+// rows are dropped on save).
 export const CARD_TEMPLATES: Partial<Record<CardType, { key: string; isSecret: boolean }[]>> = {
   personal: [
     { key: "Full name", isSecret: false },

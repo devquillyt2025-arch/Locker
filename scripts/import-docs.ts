@@ -875,7 +875,7 @@ async function main() {
       aliases: current.aliases,
       tags: current.tags,
       notes: current.notes,
-      fields: current.fields.map((x) => ({ key: x.key, value: x.value, isSecret: x.isSecret, iv: x.iv, masked: x.masked })),
+      fields: current.fields.map((x) => ({ key: x.key, value: x.value, isSecret: x.isSecret })),
       links: [
         ...current.links.map((l) => ({
           label: l.label,

@@ -86,17 +86,14 @@ export const fields = lockerSchema.table(
       .notNull()
       .references(() => cards.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
-    // Plaintext for non-secret fields. For a secret field this holds the
-    // AES-256-GCM ciphertext (base64), encrypted in the browser with the key
-    // from the owner's passphrase (see `vaults` and lib/vault-crypto.ts); `iv`
-    // is its nonce. The server never sees the passphrase or a secret's
-    // plaintext, and refuses a secret that arrives unencrypted. An empty
-    // secret has value "" and no iv.
+    // The value as typed, secret or not. A secret field is shown like any
+    // other; it is only kept off card previews and out of value search.
     value: text("value").notNull().default(""),
     isSecret: boolean("is_secret").notNull().default(false),
+    // Unused (left from an earlier encryption plan); always null.
     iv: text("iv"),
-    salt: text("salt"), // unused: the key-derivation salt lives on the vault
-    masked: text("masked"), // e.g. "••4417", shown in the UI without unlocking
+    salt: text("salt"),
+    masked: text("masked"),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [
@@ -193,18 +190,3 @@ export const pushSubscriptions = lockerSchema.table(
     index("push_subscriptions_user_id_idx").on(table.userId),
   ]
 );
-
-// One row per owner once they set a passphrase for secret fields. It holds
-// only what the browser needs to re-derive the key (KDF salt + iterations)
-// and a known value encrypted with that key, to tell a right passphrase from
-// a wrong one. Neither the passphrase nor the key is ever stored or sent.
-export const vaults = lockerSchema.table("vaults", {
-  userId: uuid("user_id").primaryKey(),
-  kdf: text("kdf").notNull(),
-  iterations: integer("iterations").notNull(),
-  salt: text("salt").notNull(),
-  checkIv: text("check_iv").notNull(),
-  checkValue: text("check_value").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});

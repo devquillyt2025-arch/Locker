@@ -137,8 +137,7 @@ export function searchCards(cards: CardWithDetails[], query: string, limit = 20)
         const s = fieldScore(f, token);
         if (s > best) {
           best = s;
-          // Only surface a non-secret value as the "why it matched" hint.
-          matchedField = { key: f.field.key, value: f.field.isSecret ? "••••••" : f.field.value };
+          matchedField = { key: f.field.key, value: f.field.value };
         }
       }
       if (best === 0 && p.notes.includes(token)) best = 20;
@@ -158,6 +157,18 @@ export function searchCards(cards: CardWithDetails[], query: string, limit = 20)
     .slice(0, limit);
 }
 
+// How much of the card's name the question covers (0–1). "hdfc bank account
+// number" names all of "HDFC Bank Account" but only part of "Dad's Bank Accounts
+// (ICICI & HDFC Bank)", so your own card's account number comes first even
+// though the other card's field is called "HDFC Bank account number". The same
+// for every field of a card, so it only orders cards.
+const TITLE_COVERAGE_WEIGHT = 150;
+function titleCoverage(p: Prepared, tokens: string[]) {
+  const words = [...new Set(p.title.split(/[^\p{L}\p{N}']+/u).filter((w) => w.length > 1 && !STOP.has(w)))];
+  if (words.length === 0) return 0;
+  return words.filter((w) => tokens.some((t) => scoreText(w, t) > 0)).length / words.length;
+}
+
 /**
  * Answers: single details, e.g. "karnataka bank ifsc" → that card's IFSC field.
  * Every meaningful token must match the card (title, alias, tag, type) or the
@@ -172,8 +183,9 @@ export function searchFacts(cards: CardWithDetails[], query: string, limit = 8):
   for (const card of cards) {
     const p = prepare(card);
     const subject = tokens.map((t) => subjectScore(p, t));
+    const coverage = titleCoverage(p, tokens);
     for (const f of p.fields) {
-      if (!f.field.isSecret && f.field.value === "") continue; // nothing to answer with
+      if (f.field.value === "") continue; // nothing to answer with
       let total = 0;
       let onField = 0;
       let ok = true;
@@ -188,7 +200,7 @@ export function searchFacts(cards: CardWithDetails[], query: string, limit = 8):
         if (fs > 0) onField += fs;
         total += best;
       }
-      if (ok && onField > 0) results.push({ card, field: f.field, score: total + onField * 0.5 });
+      if (ok && onField > 0) results.push({ card, field: f.field, score: total + onField * 0.5 + coverage * TITLE_COVERAGE_WEIGHT });
     }
   }
 

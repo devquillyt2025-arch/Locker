@@ -7,21 +7,17 @@
 //       "facts": [ { "key": "IFSC", "value": "KARB0000123", "secret": false,
 //                    "source": "Banking/Karnataka Bank/…jpg" } ] } ] }
 //
-// Plain details go straight onto the card with that title (created if
-// missing). Secret ones never touch the database here: they are queued in
-// data/pending-secrets.json, and the Info tab encrypts them in the browser
-// with the owner's passphrase before saving.
+// Each detail goes onto the card with that title (created if missing);
+// "secret" ones are marked secret, which keeps them off card previews.
 //
 // Safe to re-run: a detail the card already has is skipped, and a different
 // value is reported as a conflict — never overwritten.
 //
 //   npm run db:import-info
-import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { CARD_TYPES, type CardType } from "../src/db/schema";
 import { addFieldToCard, createCard, findCardByTitle, getCard } from "../src/lib/cards";
-import { readPendingSecrets, writePendingSecrets, type PendingSecret } from "../src/lib/pending-secrets";
 
 const userId = process.env.IMPORT_USER_ID ?? "00000000-0000-0000-0000-000000000001";
 const dataDir = process.env.LOCKER_DATA_DIR ?? path.join(process.cwd(), "data");
@@ -34,10 +30,8 @@ const same = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase
 
 async function main() {
   const { subjects } = JSON.parse(await fs.readFile(factsFile, "utf8")) as { subjects: Subject[] };
-  const pending = await readPendingSecrets();
   let added = 0;
   let unchanged = 0;
-  let queued = 0;
   let created = 0;
   const conflicts: string[] = [];
 
@@ -56,34 +50,20 @@ async function main() {
       const value = fact.value.trim();
       const existing = current.fields.find((f) => same(f.key, fact.key));
 
-      if (fact.secret) {
-        if (existing && existing.value !== "") {
-          unchanged++; // already saved (encrypted) — can't compare without the passphrase
-          continue;
-        }
-        const id = createHash("sha256").update(`${s.title}\n${fact.key}`.toLowerCase()).digest("hex").slice(0, 16);
-        const item: PendingSecret = { id, cardTitle: s.title, cardType: s.type, key: fact.key, value, source: fact.source ?? "" };
-        const at = pending.findIndex((p) => p.id === id);
-        if (at >= 0) pending[at] = item;
-        else pending.push(item);
-        queued++;
-        continue;
-      }
-
       if (existing && existing.value !== "") {
         if (same(existing.value, value)) unchanged++;
+        // A secret's values stay out of the log.
+        else if (fact.secret) conflicts.push(`${s.title} → ${fact.key}: card and document differ (secret)${fact.source ? ` (${fact.source})` : ""}`);
         else conflicts.push(`${s.title} → ${fact.key}: card has “${existing.value}”, document says “${value}”${fact.source ? ` (${fact.source})` : ""}`);
         continue;
       }
-      const result = await addFieldToCard(userId, card.id, { key: fact.key, value, isSecret: false });
+      const result = await addFieldToCard(userId, card.id, { key: fact.key, value, isSecret: fact.secret ?? false });
       if (result === "added") added++;
       else unchanged++;
     }
   }
 
-  await writePendingSecrets(pending);
-  console.log(`\nDone: ${added} details added, ${unchanged} already there, ${created} cards created, ${queued} secrets waiting (${pending.length} in the queue).`);
-  if (pending.length > 0) console.log("Open Info in Locker on this computer and press “Encrypt & save” to store the secrets.");
+  console.log(`\nDone: ${added} details added, ${unchanged} already there, ${created} cards created.`);
   if (conflicts.length) {
     console.log(`\n${conflicts.length} conflict(s) left as they are:`);
     for (const c of conflicts) console.log(`  - ${c}`);

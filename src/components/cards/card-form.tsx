@@ -22,7 +22,6 @@ import { parseLinkUrl } from "@/lib/drive-url";
 import type { ActionState } from "@/app/actions";
 import type { CardWithDetails, LinkInput } from "@/lib/cards";
 import { newRow, rowsFromCard, useFieldRows, type FieldRow } from "@/components/cards/use-field-rows";
-import { lockedText } from "@/components/cards/field-value";
 import { cn } from "@/lib/utils";
 
 const templateRows = (t: CardType): FieldRow[] =>
@@ -122,11 +121,7 @@ export function CardForm({
   }
 
   return (
-    <form
-      action={formAction}
-      // Never submit while a secret is still being encrypted.
-      onSubmit={(e) => fields.encrypting && e.preventDefault()}
-    >
+    <form action={formAction}>
       <input type="hidden" name="aliases" value={JSON.stringify(aliases)} />
       <input type="hidden" name="tags" value={JSON.stringify(tags)} />
       <input type="hidden" name="fields" value={JSON.stringify(fields.payload)} />
@@ -272,8 +267,8 @@ export function CardForm({
             }
           >
             <p className="text-xs text-muted-foreground">
-              Key/value details like IFSC, policy number or expiry. Lock a field to hide its value
-              on screen and keep it out of search.
+              Key/value details like IFSC, policy number or expiry. Lock a field to keep its value
+              off card previews and out of search.
             </p>
             <div className="space-y-2">
               {fieldRows.map((row) => (
@@ -285,36 +280,21 @@ export function CardForm({
                     onChange={(e) => fields.update(row.id, { key: e.target.value })}
                     className="w-full @md:w-44"
                   />
-                  {row.isSecret && !row.opened ? (
-                    // Locked secret: nothing to show or type until the vault is unlocked.
-                    <Input
-                      key="locked"
-                      readOnly
-                      value=""
-                      aria-label="Field value"
-                      placeholder={row.sealed ? `${lockedText(row.sealed)} · click to unlock` : "Secret · click to unlock and fill in"}
-                      onClick={() => void fields.requestUnlock()}
-                      onFocus={() => void fields.requestUnlock()}
-                      className="min-w-0 flex-1 basis-32 cursor-pointer font-mono"
-                    />
-                  ) : (
-                    <Input
-                      key="open"
-                      placeholder="Value"
-                      aria-label="Field value"
-                      value={row.value}
-                      onChange={(e) => fields.update(row.id, { value: e.target.value })}
-                      autoComplete="off"
-                      spellCheck={row.isSecret ? false : undefined}
-                      className={cn("min-w-0 flex-1 basis-32", row.isSecret && "font-mono")}
-                    />
-                  )}
+                  <Input
+                    placeholder="Value"
+                    aria-label="Field value"
+                    value={row.value}
+                    onChange={(e) => fields.update(row.id, { value: e.target.value })}
+                    autoComplete="off"
+                    spellCheck={row.isSecret ? false : undefined}
+                    className={cn("min-w-0 flex-1 basis-32", row.isSecret && "font-mono")}
+                  />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     title={row.isSecret ? "Secret" : "Not secret"}
-                    onClick={() => void fields.toggleSecret(row.id)}
+                    onClick={() => fields.update(row.id, { isSecret: !row.isSecret })}
                   >
                     {row.isSecret ? (
                       <Lock className="text-amber-500" />
@@ -360,7 +340,7 @@ export function CardForm({
         <Button type="button" variant="ghost" size="lg" asChild>
           <Link href={cancelHref}>Cancel</Link>
         </Button>
-        <SubmitButton isEdit={!!card} encrypting={fields.encrypting} />
+        <SubmitButton isEdit={!!card} />
       </div>
     </form>
   );
@@ -436,12 +416,12 @@ function ChipInput({
   );
 }
 
-function SubmitButton({ isEdit, encrypting }: { isEdit: boolean; encrypting: boolean }) {
+function SubmitButton({ isEdit }: { isEdit: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="lg" disabled={pending || encrypting}>
-      {(pending || encrypting) && <Loader2 className="animate-spin" />}
-      {pending ? "Saving..." : encrypting ? "Encrypting..." : isEdit ? "Save changes" : "Create card"}
+    <Button type="submit" size="lg" disabled={pending}>
+      {pending && <Loader2 className="animate-spin" />}
+      {pending ? "Saving..." : isEdit ? "Save changes" : "Create card"}
     </Button>
   );
 }

@@ -1,9 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { FileLock2, KeyRound, LockKeyhole, Pencil, Plus, Search, X } from "lucide-react";
+import { FileLock2, LockKeyhole, Pencil, Plus, Search, X } from "lucide-react";
 import { AppLink as Link } from "@/components/shell/app-link";
 import { PageContainer, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -13,24 +11,21 @@ import { FieldValue } from "@/components/cards/field-value";
 import { TypeIcon } from "@/components/cards/card-tile";
 import { PaymentCardFace } from "@/components/info/payment-card-face";
 import { AddInfoDialog } from "@/components/info/add-info-dialog";
-import { useVault } from "@/components/vault/vault-store";
 import { CARD_TYPES } from "@/db/schema";
 import { CARD_TYPE_META } from "@/lib/card-types";
 import { searchCards, searchFacts } from "@/lib/search";
-import { pendingSecretsAction, savePendingSecretsAction } from "@/app/info-actions";
 import type { CardWithDetails } from "@/lib/cards";
 import { cn } from "@/lib/utils";
 
 type Field = CardWithDetails["fields"][number];
 
-// A detail worth showing: a value, or a saved secret.
+// A detail worth showing: one with a value.
 const hasValue = (f: Field) => f.value !== "";
 
 // Info: every detail from every card, without the documents. One place to
 // look things up ("karnataka bank ifsc", "hdfc cvv") and copy them.
 export function InfoView() {
   const { cards } = useCards();
-  const vault = useVault();
   const [query, setQuery] = React.useState("");
   const [adding, setAdding] = React.useState(false);
   const deferred = React.useDeferredValue(query);
@@ -58,20 +53,11 @@ export function InfoView() {
         title="Info"
         description="Just the facts — every detail from your cards, without the documents."
         actions={
-          <>
-            {vault.status === "unlocked" && (
-              <Button variant="ghost" size="sm" onClick={() => vault.openDialog("change")}>
-                <KeyRound /> Change passphrase
-              </Button>
-            )}
-            <Button onClick={() => setAdding(true)}>
-              <Plus /> Add info
-            </Button>
-          </>
+          <Button onClick={() => setAdding(true)}>
+            <Plus /> Add info
+          </Button>
         }
       />
-
-      <PendingSecretsBanner />
 
       <div className="relative mb-6">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -212,61 +198,5 @@ function SubjectBlock({ card }: { card: CardWithDetails }) {
         ))}
       </dl>
     </article>
-  );
-}
-
-// Secrets read from the documents, waiting on this computer: one click encrypts
-// them in this browser and saves only the ciphertext.
-function PendingSecretsBanner() {
-  const vault = useVault();
-  const router = useRouter();
-  const [busy, setBusy] = React.useState(false);
-  // Hidden as soon as a save succeeds, without waiting for the refreshed count.
-  const [savedAt, setSavedAt] = React.useState<number | null>(null);
-  if (vault.pendingSecrets === 0 || savedAt === vault.pendingSecrets) return null;
-
-  async function save() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      if (!(await vault.requestUnlock())) return;
-      const items = await pendingSecretsAction();
-      const sealed = [];
-      for (const item of items) sealed.push({ id: item.id, ...(await vault.seal(item.value)) });
-      const result = await savePendingSecretsAction(sealed);
-      if (result.ok) {
-        setSavedAt(vault.pendingSecrets);
-        toast.success(result.message);
-      } else {
-        toast.error(result.error);
-      }
-      router.refresh();
-    } catch {
-      toast.error("Couldn't save them. Nothing was lost — try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const n = vault.pendingSecrets;
-  return (
-    <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
-      <LockKeyhole className="size-4 shrink-0 text-amber-500" />
-      <p className="min-w-0 flex-1">
-        <span className="font-medium">
-          {n} secret detail{n === 1 ? "" : "s"} from your documents {n === 1 ? "is" : "are"} waiting.
-        </span>{" "}
-        <span className="text-muted-foreground">They are encrypted in this browser before they are saved.</span>
-      </p>
-      <Button size="sm" onClick={save} disabled={busy}>
-        {busy
-          ? "Saving..."
-          : vault.status === "none"
-            ? "Set passphrase & save"
-            : vault.status === "locked"
-              ? "Unlock & save"
-              : "Encrypt & save"}
-      </Button>
-    </div>
   );
 }

@@ -23,7 +23,6 @@ import {
   Lock,
   X,
 } from "lucide-react";
-import { VaultStatusButton } from "@/components/vault/vault-status";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/app/actions";
@@ -157,7 +156,6 @@ export function Sidebar({
             Ctrl K
           </kbd>
         </button>
-        <VaultStatusButton collapsed={collapsed} />
         <NavItem
           href="/"
           icon={Home}
