@@ -65,9 +65,10 @@ export function TrashDocButton({
       type="button"
       onClick={() => void trash()}
       disabled={busy}
+      aria-label={`Move ${name} to Trash`}
       title="Move to Trash (you can restore it later)"
       className={cn(
-        "flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-60",
+        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-60 md:size-8",
         className
       )}
     >

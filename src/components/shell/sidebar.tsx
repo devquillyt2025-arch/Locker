@@ -1,32 +1,9 @@
 "use client";
 
-import { AppLink as Link } from "@/components/shell/app-link";
+import { Check, ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
-import {
-  BookUser,
-  ChevronsUpDown,
-  History,
-  ChartNoAxesCombined,
-  Home,
-  FolderTree,
-  LayoutGrid,
-  Network,
-  LogOut,
-  Monitor,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Search,
-  Sun,
-  Trash2,
-  Lock,
-  X,
-} from "lucide-react";
 import { useTheme } from "next-themes";
-import { cn } from "@/lib/utils";
 import { signOutAction } from "@/app/actions";
-import { useAppSearch } from "@/components/search/app-search-provider";
 import { useCards } from "@/components/cards/cards-store";
 import { useDocs } from "@/components/docs/docs-store";
 import { useTrash } from "@/components/trash/trash-store";
@@ -38,230 +15,107 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-type SidebarProps = {
-  email: string;
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
-  onCloseMobile: () => void;
-};
+import { cn } from "@/lib/utils";
+import { AppLink } from "./app-link";
+import { LockerMark } from "./locker-mark";
+import { isActiveRoute, primaryNavigation, secondaryNavigation, themeOptions, type NavEntry } from "./navigation";
 
 export function Sidebar({
   email,
   collapsed,
   onToggleCollapsed,
-  onCloseMobile,
-}: SidebarProps) {
+}: {
+  email: string;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+}) {
   const { cards } = useCards();
   const docs = useDocs();
   const trash = useTrash();
-  const trashCount = trash.cards.length + trash.docs.length;
   const pathname = usePathname();
-  const { open: openSearch } = useAppSearch();
   const { theme, setTheme } = useTheme();
-
-  // On desktop the rail collapses to icons; on mobile the drawer is always
-  // full-width, so every "hide when collapsed" rule is scoped to md+.
-  const hideWhenCollapsed = collapsed ? "md:hidden" : "";
-
-  const isHome = pathname === "/";
-  const isInfo = pathname === "/info";
-  // Categories are tabs inside this page now, so it stays highlighted for all of them.
-  const isAllCards = pathname === "/cards";
-  const isRecents = pathname === "/recents";
-  const isDocuments = pathname === "/documents";
-  const isStructure = pathname === "/structure";
-  const isReports = pathname === "/reports";
-  const isTrash = pathname === "/trash";
-
-  const initial = (email[0] ?? "?").toUpperCase();
+  const counts: Record<string, number | undefined> = {
+    "/cards": cards.length,
+    "/documents": docs.available ? docs.files.length : undefined,
+    "/trash": trash.cards.length + trash.docs.length || undefined,
+  };
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      {/* Header */}
-      <div
-        className={cn(
-          "flex h-14 shrink-0 items-center gap-2 px-3",
-          collapsed && "md:justify-center md:px-0"
+      <div className={cn("flex h-[76px] shrink-0 items-center gap-2 px-4", collapsed && "justify-center px-0")}>
+        {!collapsed && (
+          <AppLink href="/" className="flex min-h-11 items-center gap-2.5 rounded-xl pl-1 pr-2">
+            <LockerMark />
+            <span className="text-xl font-semibold tracking-[-0.06em]">Locker</span>
+          </AppLink>
         )}
-      >
-        <Link
-          href="/"
-          onClick={onCloseMobile}
-          className={cn(
-            "flex items-center gap-2 rounded-lg px-1.5 py-1 font-serif text-xl font-medium tracking-tight",
-            collapsed && "md:hidden"
-          )}
-        >
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Lock className="size-4" />
-          </span>
-          Locker
-        </Link>
         <button
           type="button"
           onClick={onToggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className={cn(
-            "ml-auto hidden size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:flex",
-            collapsed && "md:ml-0"
-          )}
+          className={cn("ml-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground", collapsed && "ml-0")}
         >
-          {collapsed ? (
-            <PanelLeftOpen className="size-[18px]" />
-          ) : (
-            <PanelLeftClose className="size-[18px]" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          title="Close menu"
-          className="ml-auto flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent md:hidden"
-        >
-          <X className="size-[18px]" />
+          {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
         </button>
       </div>
 
-      {/* Menu. Takes the free height (so the account footer stays pinned) and scrolls if the window is very short. */}
-      <div className={cn("min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3", collapsed && "md:px-2")}>
-        <NavItem
+      <div className={cn("min-h-0 flex-1 overflow-y-auto px-3.5 pt-2 pb-4", collapsed && "px-2.5")}>
+        <AppLink
           href="/cards/new"
-          icon={Plus}
-          label="New card"
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-          accent
-        />
-        <button
-          type="button"
-          onClick={() => {
-            onCloseMobile();
-            openSearch();
-          }}
-          title="Search (Ctrl K)"
-          className={cn(
-            "group flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            collapsed && "md:justify-center md:px-0"
-          )}
+          aria-label="New card"
+          title="New card"
+          aria-current={pathname === "/cards/new" ? "page" : undefined}
+          className={cn("locker-primary flex h-11 items-center gap-2.5 rounded-xl px-3.5 text-sm font-semibold", collapsed && "justify-center px-0")}
         >
-          <Search className="size-[18px] shrink-0" />
-          <span className={cn("flex-1 text-left", hideWhenCollapsed)}>Search</span>
-          <kbd
-            className={cn(
-              "rounded border border-sidebar-border px-1.5 py-px font-mono text-[10px] text-muted-foreground",
-              hideWhenCollapsed
-            )}
-          >
-            Ctrl K
-          </kbd>
-        </button>
-        <NavItem
-          href="/"
-          icon={Home}
-          label="Home"
-          active={isHome}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/info"
-          icon={BookUser}
-          label="Info"
-          active={isInfo}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/cards"
-          icon={LayoutGrid}
-          label="All cards"
-          active={isAllCards}
-          count={cards.length}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/recents"
-          icon={History}
-          label="Recents"
-          active={isRecents}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/documents"
-          icon={FolderTree}
-          label="Documents"
-          active={isDocuments}
-          count={docs.available ? docs.files.length : undefined}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/structure"
-          icon={Network}
-          label="Structure"
-          active={isStructure}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/reports"
-          icon={ChartNoAxesCombined}
-          label="Reports"
-          active={isReports}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
-        <NavItem
-          href="/trash"
-          icon={Trash2}
-          label="Trash"
-          active={isTrash}
-          count={trashCount > 0 ? trashCount : undefined}
-          collapsed={collapsed}
-          onNavigate={onCloseMobile}
-        />
+          <Plus className="size-[19px] shrink-0" />
+          {!collapsed && <span>New card</span>}
+        </AppLink>
+
+        <nav aria-label="Workspace" className="mt-7 space-y-1">
+          {!collapsed && <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">Workspace</p>}
+          {primaryNavigation.map((entry) => (
+            <SidebarLink key={entry.href} entry={entry} pathname={pathname} collapsed={collapsed} count={counts[entry.href]} />
+          ))}
+        </nav>
+        <nav aria-label="Manage vault" className="mt-6 space-y-1">
+          {!collapsed && <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">Manage</p>}
+          {secondaryNavigation.map((entry) => (
+            <SidebarLink key={entry.href} entry={entry} pathname={pathname} collapsed={collapsed} count={counts[entry.href]} />
+          ))}
+        </nav>
       </div>
 
-      {/* Account */}
-      <div className="shrink-0 border-t border-sidebar-border p-2">
+      <div className={cn("shrink-0 border-t border-sidebar-border p-3.5", collapsed && "p-2.5")}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-sidebar-accent",
-                collapsed && "md:justify-center"
-              )}
+              aria-label="Account and appearance"
+              className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent p-1.5 text-left transition-colors hover:border-sidebar-border hover:bg-sidebar-accent", collapsed && "justify-center")}
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-medium text-primary">
-                {initial}
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/14 text-sm font-semibold text-primary" aria-hidden="true">
+                {(email[0] ?? "?").toUpperCase()}
               </span>
-              <span className={cn("min-w-0 flex-1", hideWhenCollapsed)}>
-                <span className="block truncate text-[13px] font-medium">{email}</span>
-                <span className="block text-[11px] text-muted-foreground">Personal vault</span>
-              </span>
-              <ChevronsUpDown
-                className={cn("size-4 shrink-0 text-muted-foreground", hideWhenCollapsed)}
-              />
+              {!collapsed && (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">Personal vault</span>
+                    <span className="block truncate text-xs text-muted-foreground">{email}</span>
+                  </span>
+                  <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+                </>
+              )}
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-60">
-            <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
-              {email}
-            </DropdownMenuLabel>
+            <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{email}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setTheme("light")}>
-              <Sun /> Light {theme === "light" && <Check />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setTheme("dark")}>
-              <Moon /> Dark {theme === "dark" && <Check />}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setTheme("system")}>
-              <Monitor /> System {theme === "system" && <Check />}
-            </DropdownMenuItem>
+            {themeOptions.map(({ value, label, icon: Icon }) => (
+              <DropdownMenuItem key={value} onSelect={() => setTheme(value)}>
+                <Icon /> {label} {theme === value && <Check className="ml-auto text-primary" />}
+              </DropdownMenuItem>
+            ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void signOutAction()}>
               <LogOut /> Sign out
@@ -273,59 +127,33 @@ export function Sidebar({
   );
 }
 
-function Check() {
-  return <span className="ml-auto text-xs text-primary">●</span>;
-}
-
-function NavItem({
-  href,
-  icon: Icon,
-  label,
-  count,
-  active,
-  accent,
-  small,
+function SidebarLink({
+  entry: { href, icon: Icon, label },
+  pathname,
   collapsed,
-  onNavigate,
+  count,
 }: {
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  count?: number;
-  active?: boolean;
-  accent?: boolean;
-  small?: boolean;
+  entry: NavEntry;
+  pathname: string;
   collapsed: boolean;
-  onNavigate: () => void;
+  count?: number;
 }) {
+  const active = isActiveRoute(pathname, href);
   return (
-    <Link
+    <AppLink
       href={href}
-      onClick={onNavigate}
       title={label}
+      aria-label={collapsed ? label : undefined}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors",
-        small ? "h-8 text-[13px]" : "h-9",
-        collapsed && "md:justify-center md:px-0",
-        accent
-          ? "font-medium text-foreground hover:bg-sidebar-accent"
-          : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-        active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+        "flex h-10 items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
+        collapsed && "justify-center px-0",
+        active && "border-primary/15 bg-primary/10 text-primary hover:bg-primary/13 hover:text-primary",
       )}
     >
-      {accent ? (
-        <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Icon className="size-3.5" />
-        </span>
-      ) : (
-        <Icon className="size-[18px] shrink-0" />
-      )}
-      <span className={cn("flex-1 truncate", collapsed && "md:hidden")}>{label}</span>
-      {count !== undefined && (
-        <span className={cn("text-xs tabular-nums text-muted-foreground", collapsed && "md:hidden")}>
-          {count}
-        </span>
-      )}
-    </Link>
+      <Icon className="size-[18px] shrink-0" />
+      {!collapsed && <span className="flex-1 truncate">{label}</span>}
+      {!collapsed && count !== undefined && <span className="text-xs tabular-nums text-muted-foreground">{count}</span>}
+    </AppLink>
   );
 }

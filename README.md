@@ -55,7 +55,10 @@ processes.
 npm run dev
 ```
 
-Unlock with your PIN at `http://localhost:3001`.
+Unlock with your PIN at `http://localhost:3001` or the URL printed by the
+command. If Locker is already running, the command prints its URL. If another
+app is using port 3001, Locker tries the next available port. Google Drive
+sign-in requires an authorized callback URL for the port you use.
 
 ### 4. Seed fake data (optional)
 

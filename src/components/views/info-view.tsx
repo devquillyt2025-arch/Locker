@@ -50,7 +50,7 @@ export function InfoView() {
   return (
     // The page fills the pane and never scrolls itself: the header, search box
     // and section links stay put, and only the details below the divider scroll.
-    <PageContainer className="flex h-full flex-col pb-0 lg:pb-0">
+    <PageContainer className="md:flex md:h-full md:flex-col md:pb-0 lg:pb-0">
       <div className="shrink-0 border-b pb-4">
         <PageHeader
           className="mb-4"
@@ -66,7 +66,6 @@ export function InfoView() {
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ask for a detail — e.g. karnataka bank ifsc, hdfc cvv, my pan"
@@ -77,8 +76,8 @@ export function InfoView() {
             <button
               type="button"
               onClick={() => setQuery("")}
-              title="Clear"
-              className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+              aria-label="Clear search"
+              className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
             >
               <X className="size-4" />
             </button>
@@ -92,7 +91,7 @@ export function InfoView() {
               <a
                 key={s.type}
                 href={`#info-${s.type}`}
-                className="shrink-0 rounded-full border px-3 py-1 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border bg-card px-3 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:min-h-8"
               >
                 {CARD_TYPE_META[s.type].plural} <span className="tabular-nums">{s.cards.length}</span>
               </a>
@@ -103,7 +102,7 @@ export function InfoView() {
       </div>
 
       {/* Side padding + negative margin keep the cards' shadows from being clipped by overflow:auto. */}
-      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pt-6 pb-6 lg:pb-8">
+      <div className="pt-5 md:-mx-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-2 md:pb-6 lg:pb-8">
         {searching ? (
           <section aria-label="Answers" className="space-y-2">
             {answers.length > 0 ? (

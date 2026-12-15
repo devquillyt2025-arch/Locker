@@ -31,7 +31,6 @@ import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 
 const REVIEW = "Needs Review";
-const INBOX = "Inbox";
 
 // Lowercase + strip diacritics so search is forgiving.
 const norm = (s: string) =>
@@ -125,8 +124,6 @@ export function DocumentsView() {
   const onDriveCount = docs.files.filter((f) => docs.uploads[f.path]).length;
 
   const linkedCount = docs.files.filter((f) => (cardsByFile.get(f.path)?.length ?? 0) > 0).length;
-  const reviewCount = docs.files.filter((f) => f.top === REVIEW).length;
-  const inboxCount = docs.files.filter((f) => f.top === INBOX).length;
   const folderCount = new Set(docs.files.map((f) => f.folder)).size;
   const filtering = query.trim() !== "" || top !== null || onlyUnlinked || driveFilter !== "all";
 
@@ -160,73 +157,86 @@ export function DocumentsView() {
     );
   }
 
-  const stats = [
-    { label: "files", value: docs.files.length },
-    { label: "folders", value: folderCount },
-    { label: "linked to a card", value: linkedCount },
-    { label: "on Drive", value: onDriveCount },
-    { label: "not on Drive", value: docs.files.length - onDriveCount },
-  ];
-
   return (
     <PageContainer>
       <PageHeader
         title="Documents"
-        description="Every file and the exact folder it lives in — so you can always find it."
-        actions={
+        description={`${docs.files.length} ${docs.files.length === 1 ? "file" : "files"} in ${folderCount} ${folderCount === 1 ? "folder" : "folders"}`}
+        actions={docs.root && (
           <button
             type="button"
             onClick={() => copy(docs.root, "Folder path")}
             title="Copy the path of the docs folder"
-            className="flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm transition-colors hover:bg-muted"
+            className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-sm transition-colors hover:bg-muted md:min-h-9"
           >
             <FolderOpen className="size-4 text-muted-foreground" />
             <span className="hidden max-w-[22rem] truncate font-mono text-xs text-muted-foreground sm:inline">
               {docs.root}
             </span>
+            <span className="sm:hidden">Copy folder path</span>
             <Copy className="size-3.5 text-muted-foreground" />
           </button>
-        }
+        )}
       />
 
-      {docs.source === "database" ? (
-        <OnlineCopyNotice onDrive={onDriveCount} total={docs.files.length} />
-      ) : (
-        <DrivePanel pending={pendingUploads} uploadedCount={onDriveCount} />
-      )}
+      {/* Search */}
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search documents"
+          aria-label="Search documents"
+          className="h-12 w-full rounded-xl border bg-card pl-10 pr-12 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 md:text-sm"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {docs.source === "disk" && <DrivePanel pending={pendingUploads} uploadedCount={onDriveCount} />}
 
       {/* Upload Status Tabs */}
-      <div className="mb-6 flex border-b border-border">
+      <div role="group" aria-label="Drive status" className="mb-4 grid grid-cols-3 gap-2 sm:flex">
         <button
           type="button"
           onClick={() => setDriveFilter("all")}
+          aria-pressed={driveFilter === "all"}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            DRIVE_FILTER_CLASS,
             driveFilter === "all"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              ? "border-primary/30 bg-primary/10 text-primary"
+              : "bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >
-          All Documents
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+          All files
+          <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
             {docs.files.length}
           </span>
         </button>
         <button
           type="button"
           onClick={() => setDriveFilter("uploaded")}
+          aria-pressed={driveFilter === "uploaded"}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            DRIVE_FILTER_CLASS,
             driveFilter === "uploaded"
-              ? "border-emerald-500 text-emerald-600 dark:text-emerald-400"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              ? "border-primary/30 bg-primary/10 text-primary"
+              : "bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >
-          <Cloud className="size-4" />
-          Uploaded to Drive
+          <Cloud className="hidden size-4 shrink-0 sm:block" />
+          On Drive
           <span
             className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-normal",
+              "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-normal",
               driveFilter === "uploaded"
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium"
                 : "bg-muted text-muted-foreground"
@@ -238,18 +248,19 @@ export function DocumentsView() {
         <button
           type="button"
           onClick={() => setDriveFilter("not_uploaded")}
+          aria-pressed={driveFilter === "not_uploaded"}
           className={cn(
-            "flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            DRIVE_FILTER_CLASS,
             driveFilter === "not_uploaded"
-              ? "border-amber-500 text-amber-600 dark:text-amber-400"
-              : "border-transparent text-muted-foreground hover:text-foreground"
+              ? "border-primary/30 bg-primary/10 text-primary"
+              : "bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >
-          <CloudUpload className="size-4" />
-          Not Uploaded
+          <CloudUpload className="hidden size-4 shrink-0 sm:block" />
+          Not on Drive
           <span
             className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-normal",
+              "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-normal",
               driveFilter === "not_uploaded"
                 ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium"
                 : "bg-muted text-muted-foreground"
@@ -260,54 +271,10 @@ export function DocumentsView() {
         </button>
       </div>
 
-      {/* Summary */}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {stats.map((s) => (
-          <div key={s.label} className="flex items-center gap-2 rounded-full border bg-card px-3.5 py-1.5 text-sm">
-            <span className="font-medium tabular-nums">{s.value}</span>
-            <span className="text-muted-foreground">{s.label}</span>
-          </div>
-        ))}
-        {reviewCount > 0 && (
-          <div className="flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 text-sm">
-            <span className="font-medium tabular-nums">{reviewCount}</span>
-            <span className="text-muted-foreground">need review</span>
-          </div>
-        )}
-        {inboxCount > 0 && (
-          <div className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1.5 text-sm">
-            <span className="font-medium tabular-nums">{inboxCount}</span>
-            <span className="text-muted-foreground">not filed yet</span>
-          </div>
-        )}
-      </div>
-
-      {/* Search */}
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, description or folder — e.g. “passbook”, “2019”, “SBI”"
-          aria-label="Search documents"
-          className="h-11 w-full rounded-xl border bg-card pl-10 pr-10 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            title="Clear search"
-            className="absolute right-2.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
-
       {/* Folder filters */}
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div role="group" aria-label="Folder filters" className="mb-6 flex flex-wrap gap-2">
         <Chip active={top === null && !onlyUnlinked} onClick={() => { setTop(null); setOnlyUnlinked(false); }}>
-          All <span className="text-muted-foreground">{docs.files.length}</span>
+          All folders <span className="text-muted-foreground">{docs.files.length}</span>
         </Chip>
         {topCounts.map((t) => (
           <Chip
@@ -320,13 +287,13 @@ export function DocumentsView() {
           </Chip>
         ))}
         <Chip active={onlyUnlinked} onClick={() => setOnlyUnlinked((v) => !v)}>
-          Not in any card
+          Not linked <span className="text-muted-foreground">{docs.files.length - linkedCount}</span>
         </Chip>
         {groups.length > 1 && (
           <button
             type="button"
             onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.folder)))}
-            className="ml-auto text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="ml-auto min-h-11 cursor-pointer rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-8"
           >
             {collapsed.size ? "Expand all" : "Collapse all"}
           </button>
@@ -388,7 +355,7 @@ export function DocumentsView() {
                     type="button"
                     onClick={() => toggle(folder)}
                     aria-expanded={!isClosed}
-                    className="flex min-w-0 flex-1 items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-3 text-left transition-colors hover:bg-muted/40 sm:px-4"
                   >
                     {isClosed ? (
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -400,20 +367,23 @@ export function DocumentsView() {
                       {segments.map((seg, i) => (
                         <React.Fragment key={i}>
                           {i > 0 && <ChevronRight className="size-3 shrink-0 text-muted-foreground" />}
-                          <span className={cn(i < segments.length - 1 && "text-muted-foreground")}>{seg}</span>
+                          <span className={cn("min-w-0 wrap-anywhere", i < segments.length - 1 && "text-muted-foreground")}>{seg}</span>
                         </React.Fragment>
                       ))}
                     </span>
                     <span className="ml-1 shrink-0 text-xs tabular-nums text-muted-foreground">{files.length}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => copy(absFolder, "Folder path")}
-                    title={`Copy folder path\n${absFolder}`}
-                    className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <Copy className="size-3.5" />
-                  </button>
+                  {absFolder && (
+                    <button
+                      type="button"
+                      onClick={() => copy(absFolder, "Folder path")}
+                      title={`Copy folder path\n${absFolder}`}
+                      aria-label="Copy folder path"
+                      className={ROW_ACTION_CLASS}
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                  )}
                 </header>
 
                 {!isClosed && (
@@ -440,22 +410,26 @@ export function DocumentsView() {
           })}
         </div>
       )}
+      {docs.source === "database" && <OnlineCopyNotice onDrive={onDriveCount} total={docs.files.length} />}
     </PageContainer>
   );
 }
 
+const DRIVE_FILTER_CLASS = "flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-1.5 py-1.5 text-xs leading-tight font-medium transition-colors sm:gap-2 sm:px-3 sm:text-sm";
+const ROW_ACTION_CLASS = "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:size-8";
+
 // Shown instead of the Drive panel on the online copy, which has the list but not the files.
 function OnlineCopyNotice({ onDrive, total }: { onDrive: number; total: number }) {
   return (
-    <section className="mb-6 flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
+    <section className="mt-6 flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
         <Cloud className="size-5" />
       </span>
       <div className="min-w-0">
         <h2 className="font-medium leading-tight">Open your files through Google Drive</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {onDrive} of {total} files are on Drive — click a name or the “On Drive” badge to open it. The rest are only on the
-          computer that holds your documents. Uploading and organizing files happens there.
+          {onDrive} of {total} files are on Drive. Use the “On Drive” badge to open a file.
+          Manage local files from the computer that holds them.
         </p>
       </div>
     </section>
@@ -479,7 +453,7 @@ function Chip({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
+        "flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm transition-colors md:min-h-8",
         active
           ? tone === "amber"
             ? "border-amber-500/50 bg-amber-500/15 font-medium text-foreground"
@@ -527,7 +501,7 @@ function DocRow({
   }
 
   return (
-    <li className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/30">
+    <li className="group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-3 py-3 transition-colors hover:bg-muted/30 sm:flex sm:gap-3 sm:px-4">
       {/* The icon and the name open the file (same as on the card page), not just the button on the right.
           Only when the app can serve that file type; otherwise they stay plain. */}
       {file.url ? (
@@ -576,7 +550,7 @@ function DocRow({
               <AppLink
                 key={c.id}
                 href={`/cards/${c.id}`}
-                className="rounded-full bg-primary/10 px-2 py-px text-foreground transition-colors hover:bg-primary/20"
+                className="min-w-0 rounded-full bg-primary/10 px-2 py-px wrap-anywhere text-foreground transition-colors hover:bg-primary/20"
               >
                 Card: {c.title}
               </AppLink>
@@ -596,14 +570,15 @@ function DocRow({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="col-start-2 flex flex-wrap items-center justify-end gap-1 empty:hidden sm:shrink-0 sm:gap-0.5">
         {drive.connected && drive.eligible && !drive.uploaded && (
           <button
             type="button"
             onClick={drive.upload}
             disabled={drive.busy}
             title="Upload to Google Drive and add the link to the card"
-            className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+            aria-label="Upload to Google Drive"
+            className={cn(ROW_ACTION_CLASS, "disabled:opacity-60")}
           >
             {drive.busy ? <Loader2 className="size-4 animate-spin" /> : <CloudUpload className="size-4" />}
           </button>
@@ -614,19 +589,23 @@ function DocRow({
             target="_blank"
             rel="noreferrer noopener"
             title="Open the file"
-            className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            aria-label={`Open ${file.name}`}
+            className={ROW_ACTION_CLASS}
           >
             <ExternalLink className="size-4" />
           </a>
         )}
-        <button
-          type="button"
-          onClick={copyPath}
-          title={`Copy full path\n${file.absolutePath}`}
-          className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          {copied ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
-        </button>
+        {file.absolutePath && (
+          <button
+            type="button"
+            onClick={copyPath}
+            title={`Copy full path\n${file.absolutePath}`}
+            aria-label={`Copy path for ${file.name}`}
+            className={ROW_ACTION_CLASS}
+          >
+            {copied ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
+          </button>
+        )}
         <TrashDocButton rel={file.path} name={file.name} cardCount={linked.length} />
       </div>
     </li>

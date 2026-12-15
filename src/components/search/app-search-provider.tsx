@@ -7,6 +7,7 @@ type SearchContextValue = {
   open: () => void;
   isOpen: boolean;
   setOpen: (open: boolean) => void;
+  restoreFocus: () => void;
 };
 
 const SearchContext = React.createContext<SearchContextValue | null>(null);
@@ -21,12 +22,28 @@ export function useAppSearch() {
 // itself is rendered by AppShell, inside the cards store, because it
 // searches the cards already loaded on the client.
 export function AppSearchProvider({ children }: { children: React.ReactNode }) {
-  const [isOpen, setOpen] = React.useState(false);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const returnFocus = React.useRef<HTMLElement | null>(null);
+  const setOpen = React.useCallback((open: boolean) => {
+    if (open && !isOpen && document.activeElement instanceof HTMLElement) {
+      returnFocus.current = document.activeElement;
+    }
+    setIsOpen(open);
+  }, [isOpen]);
   useGlobalSearchShortcut(setOpen);
 
   const value = React.useMemo(
-    () => ({ open: () => setOpen(true), isOpen, setOpen }),
-    [isOpen]
+    () => ({
+      open: () => setOpen(true),
+      isOpen,
+      setOpen,
+      restoreFocus: () => {
+        if (returnFocus.current?.isConnected) returnFocus.current.focus();
+        else document.getElementById("main-content")?.focus();
+        returnFocus.current = null;
+      },
+    }),
+    [isOpen, setOpen]
   );
 
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;

@@ -98,6 +98,7 @@ export const SECTION_INFO: Record<string, string> = {
   Medical: "Health papers and prescriptions.",
   Housing: "PG and rent receipts.",
   Purchases: "Invoices, warranties and offers.",
+  Vehicles: "Owner's manuals and service records for your vehicles.",
   Career: "Resumes, job applications and each employer's documents.",
   Reference: "Reading material that isn't yours — books, public lists, legal notices.",
   Inbox: "Drop new files here; they get sorted into the right place.",

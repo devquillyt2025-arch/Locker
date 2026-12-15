@@ -42,7 +42,7 @@ export function RecentsView() {
   return (
     // Fills the pane and never scrolls itself: the search and filters stay put,
     // and only the history list below scrolls.
-    <PageContainer className="flex h-full flex-col pb-0 lg:pb-0">
+    <PageContainer className="md:flex md:h-full md:flex-col md:pb-0 lg:pb-0">
       {mounted ? (
         <Loaded />
       ) : (
@@ -193,7 +193,7 @@ function Loaded() {
         </div>
       </div>
 
-      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 pb-6 pt-4 lg:pb-8">
+      <div className="pt-4 md:-mx-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-2 md:pb-6 lg:pb-8">
         {items.length === 0 ? (
           <EmptyState title="Nothing here yet" text="Add a card or drop files into the docs folder and they'll show up here." />
         ) : rows.length === 0 ? (

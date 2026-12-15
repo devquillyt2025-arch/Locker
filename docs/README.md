@@ -28,6 +28,7 @@ loosen those rules.
 - `Finance/` — `Loans/` (HDFC, Kotak, Fibe) and `Credit Reports/`
 - `Career/` — `Employment/` (Tata Electronics, MAA Academy, Emids), `Resumes/`, `Job Applications/`, `Job Notifications/`
 - `Medical/`, `Housing/`, `Purchases/` — one topic each
+- `Vehicles/` — vehicle manuals and maintenance invoices, grouped by vehicle
 - `Reference/` — reading material that isn't yours (`Books/`, `KEA and Board Lists/`, `Legal/`, `Study Material/`)
 - `Inbox/` — drop zone, empty after each organizing pass
 - `Needs Review/` — needs a human decision:

@@ -1,23 +1,30 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ArrowUpRight, Search } from "lucide-react";
+import { useMounted } from "@/lib/use-mounted";
+import { cn } from "@/lib/utils";
 import { useAppSearch } from "./app-search-provider";
+
+export function SearchShortcut({ className }: { className?: string }) {
+  const mounted = useMounted();
+  const isMac = mounted && /Mac|iPhone|iPad/.test(navigator.platform);
+
+  return (
+    <kbd aria-hidden="true" className={cn("rounded-md border border-current/15 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap", className)}>
+      {isMac ? "⌘ K" : "Ctrl K"}
+    </kbd>
+  );
+}
 
 export function HomeSearchHero() {
   const { open } = useAppSearch();
-  const isMac =
-    typeof navigator !== "undefined" && navigator.platform.toLowerCase().includes("mac");
 
   return (
-    <button
-      onClick={open}
-      className="flex w-full items-center gap-3 rounded-2xl border bg-card px-5 py-4 text-left text-muted-foreground shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
-    >
-      <Search className="size-5 shrink-0" />
-      <span className="flex-1">Search anything — &quot;aadhaar&quot;, &quot;car insurance renewal&quot;...</span>
-      <kbd className="hidden shrink-0 rounded border bg-muted px-1.5 py-0.5 font-mono text-xs sm:inline">
-        {isMac ? "⌘" : "Ctrl"}K
-      </kbd>
+    <button type="button" onClick={open} className="vault-hero-search">
+      <Search className="size-[19px] shrink-0 text-[#9aefcf]" />
+      <span className="min-w-0 flex-1">Search your cards</span>
+      <SearchShortcut className="hidden sm:inline-flex" />
+      <ArrowUpRight className="size-4 shrink-0 sm:hidden" />
     </button>
   );
 }

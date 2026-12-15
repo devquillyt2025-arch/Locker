@@ -1,6 +1,6 @@
 import { AppLink as Link } from "@/components/shell/app-link";
 import { formatDistanceToNow } from "date-fns";
-import { Link2, Lock } from "lucide-react";
+import { ChevronRight, Link2, Lock } from "lucide-react";
 import { CARD_TYPE_META } from "@/lib/card-types";
 import { cn } from "@/lib/utils";
 import type { CardWithDetails } from "@/lib/cards";
@@ -38,22 +38,23 @@ export function CardTile({ card, index = 0 }: { card: CardWithDetails; index?: n
       href={`/cards/${card.id}`}
       // Cap the stagger so a long list doesn't take seconds to appear.
       style={{ animationDelay: `${Math.min(index, 10) * 45}ms` }}
-      className="animate-rise group flex min-h-40 flex-col rounded-2xl border bg-card p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+      className="locker-surface locker-press animate-rise group flex min-w-0 flex-col p-4 sm:min-h-40"
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <TypeIcon type={card.type} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium leading-tight group-hover:text-primary">{card.title}</p>
+          <p className="truncate font-semibold leading-tight group-hover:text-primary">{card.title}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{meta.label}</p>
         </div>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
       </div>
 
       {preview.length > 0 ? (
         <dl className="mt-3 space-y-1">
           {preview.map((f) => (
             <div key={f.id} className="flex items-baseline gap-2 text-xs">
-              <dt className="shrink-0 text-muted-foreground">{f.key}</dt>
-              <dd className="truncate font-mono">{f.value}</dd>
+              <dt className="max-w-[48%] shrink-0 truncate text-muted-foreground">{f.key}</dt>
+              <dd className="min-w-0 truncate font-mono">{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -63,7 +64,7 @@ export function CardTile({ card, index = 0 }: { card: CardWithDetails; index?: n
         )
       )}
 
-      <div className="mt-auto flex items-center gap-3 pt-3 text-[11px] text-muted-foreground">
+      <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-3 text-xs text-muted-foreground">
         {card.links.length > 0 && (
           <span className="flex items-center gap-1">
             <Link2 className="size-3" /> {card.links.length}
@@ -75,7 +76,7 @@ export function CardTile({ card, index = 0 }: { card: CardWithDetails; index?: n
           </span>
         )}
         {card.tags.slice(0, 2).map((t) => (
-          <span key={t} className="rounded-full bg-muted px-1.5 py-px">
+          <span key={t} className="max-w-[48%] truncate rounded-full bg-muted px-1.5 py-px">
             {t}
           </span>
         ))}

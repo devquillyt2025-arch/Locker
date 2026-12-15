@@ -20,9 +20,11 @@ import { useCards } from "@/components/cards/cards-store";
 export function GlobalSearch({
   open,
   onOpenChange,
+  restoreFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  restoreFocus: () => void;
 }) {
   const { cards } = useCards();
   const [query, setQuery] = React.useState("");
@@ -61,12 +63,18 @@ export function GlobalSearch({
       onOpenChange={onOpenChange}
       title="Search Locker"
       description="Search your cards by title, alias, tag, or field"
+      className="locker-search-dialog sm:max-w-xl"
+      showCloseButton
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        restoreFocus();
+      }}
       // Ranking is ours (see lib/search.ts); cmdk's own fuzzy filter would
       // hide every result because item values are card ids.
       shouldFilter={false}
     >
       <CommandInput
-        placeholder="Search everything... (e.g. aadhaar, karnataka bank ifsc, hdfc cvv)"
+        placeholder="Search titles, tags or details"
         value={query}
         onValueChange={setQuery}
       />

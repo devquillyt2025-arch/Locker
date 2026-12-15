@@ -44,6 +44,7 @@ export const DOC_TOP_ORDER = [
   "Medical",
   "Housing",
   "Purchases",
+  "Vehicles",
   "Career",
   "Reference",
   "Inbox",

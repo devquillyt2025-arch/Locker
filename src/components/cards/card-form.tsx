@@ -160,7 +160,6 @@ export function CardForm({
                   defaultValue={card?.title}
                   placeholder="e.g. Aadhaar Card"
                   required
-                  autoFocus={!card}
                 />
               </div>
             </div>
@@ -335,7 +334,7 @@ export function CardForm({
       </div>
 
       {/* Sticky action bar */}
-      <div className="sticky bottom-0 -mx-5 flex items-center justify-end gap-3 border-t bg-background/85 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+      <div className="sticky bottom-0 z-10 mx-[calc(var(--locker-gutter,1rem)*-1)] flex flex-wrap items-center justify-end gap-2.5 border-t bg-background/90 px-[var(--locker-gutter,1rem)] py-3 backdrop-blur">
         {state.error && <p className="mr-auto text-sm text-destructive">{state.error}</p>}
         <Button type="button" variant="ghost" size="lg" asChild>
           <Link href={cancelHref}>Cancel</Link>
@@ -410,7 +409,7 @@ function ChipInput({
         }}
         onBlur={onAdd}
         placeholder={placeholder}
-        className="h-8 w-44"
+        className="w-full max-w-60 md:h-8"
       />
     </div>
   );

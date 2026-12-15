@@ -1,4 +1,5 @@
-import { Lock } from "lucide-react";
+import Image from "next/image";
+import { LockerMark } from "@/components/shell/locker-mark";
 import { pinEnabled } from "@/lib/pin-session";
 import { PinForm } from "./pin-form";
 
@@ -10,26 +11,27 @@ export default function LoginPage() {
   const usePin = pinEnabled();
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-sidebar px-6">
-      <div className="w-full max-w-sm rounded-3xl border bg-card p-8 text-center shadow-sm">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-          <Lock className="size-6" />
-        </span>
-        <h1 className="mt-5 font-serif text-3xl font-medium tracking-tight">Locker</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {usePin ? "Enter your PIN to unlock." : "Your private index of documents, accounts and details."}
-        </p>
-        {usePin ? (
-          <div className="mt-6">
-            <PinForm />
+    <main className="login-surface grid min-h-dvh place-items-center px-4 py-[max(1.5rem,env(safe-area-inset-top),env(safe-area-inset-bottom))]">
+      <section className="login-panel w-full max-w-sm rounded-[1.75rem] border bg-card">
+        <div className="login-banner px-6 py-7 sm:px-8">
+          <div className="login-banner-art" aria-hidden="true">
+            <Image src="/locker-vault.webp" alt="" fill sizes="208px" priority />
           </div>
-        ) : (
-          <p className="mt-5 rounded-lg border px-4 py-3 text-sm text-muted-foreground">
-            No login PIN is set on this server. Set <code>LOCKER_PIN</code> and <code>PIN_SESSION_SECRET</code>{" "}
-            in the environment, then restart.
+          <LockerMark className="size-11 rounded-[14px]" />
+          <h1 className="mt-4 text-4xl leading-none font-semibold tracking-[-0.06em]">Locker</h1>
+          <p className="mt-2.5 max-w-[18ch] text-sm leading-snug text-[#c7ddd3]">
+            {usePin ? "Enter your PIN to unlock your vault." : "Your private index of documents, accounts and details."}
           </p>
-        )}
-      </div>
-    </div>
+        </div>
+        <div className="p-6 sm:p-8">
+          {usePin ? <PinForm /> : (
+            <p className="rounded-xl border bg-muted px-4 py-3 text-sm text-muted-foreground">
+              No login PIN is set on this server. Set <code>LOCKER_PIN</code> and <code>PIN_SESSION_SECRET</code>{" "}
+              in the environment, then restart.
+            </p>
+          )}
+        </div>
+      </section>
+    </main>
   );
 }
